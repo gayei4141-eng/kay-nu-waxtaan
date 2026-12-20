@@ -48,6 +48,7 @@ test("publishes search metadata and discovery files for the official Senegalese 
   assert.match(html, /id="support-open"/);
   assert.match(html, /value="\+221 76 929 84 55"/);
   assert.match(html, /id="feedback-form"/);
+  assert.match(html, /id="theme-button"/);
 
   const robotsResponse = await fetch(`${baseUrl}/robots.txt`);
   assert.equal(robotsResponse.status, 200);

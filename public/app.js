@@ -1,6 +1,7 @@
 const translations = {
   fr: {
     private: "Anonyme par défaut", eyebrow: "LE SÉNÉGAL SE RENCONTRE ICI",
+    themeDark: "Activer le mode sombre", themeLight: "Activer le mode clair",
     onlineOne: "visiteur en ligne", onlineMany: "visiteurs en ligne",
     quizButton: "Quiz", quizTitle: "Quiz", quizSubtitle: "5 questions pour tester tes connaissances",
     quizPickCategory: "Choisis une catégorie", quizCategorySubtitle: "Choisis un thème pour jouer ensemble.",
@@ -50,6 +51,7 @@ const translations = {
   },
   wo: {
     private: "Sa turu bind, sa turu telefon", eyebrow: "SÉNÉGAL YÉPP ÑOOY WAxtAAN",
+    themeDark: "Dugg ci mode guddi", themeLight: "Dugg ci mode bëccëg",
     onlineOne: "nit ci site bi", onlineMany: "nit ñi ci site bi",
     quizButton: "Quiz", quizTitle: "Quiz", quizSubtitle: "5 laaj ngir xam li nga xam",
     quizPickCategory: "Tànnal benn xeet", quizCategorySubtitle: "Tànnal benn tema ngir ngeen foote ñaar.",
@@ -151,7 +153,12 @@ const feedbackMessage = $("#feedback-message");
 const waveNumber = $("#wave-number");
 const onlineCountNumber = $("#online-count-number");
 const onlineCountLabel = $("#online-count-label");
+const themeButton = $("#theme-button");
 let locale = localStorage.getItem("kay-language") === "wo" ? "wo" : "fr";
+const savedTheme = localStorage.getItem("kay-theme");
+let theme = savedTheme === "light" || savedTheme === "dark"
+  ? savedTheme
+  : window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 let sessionToken = null;
 let eventStream = null;
 let state = "ready";
@@ -172,6 +179,15 @@ function updateOnlineCount(count) {
   onlineCount = count;
   onlineCountNumber.textContent = String(count);
   onlineCountLabel.textContent = t(count === 1 ? "onlineOne" : "onlineMany");
+}
+
+function applyTheme() {
+  const isDark = theme === "dark";
+  document.documentElement.dataset.theme = theme;
+  themeButton.querySelector("span").textContent = isDark ? "☀️" : "🌙";
+  const label = t(isDark ? "themeLight" : "themeDark");
+  themeButton.setAttribute("aria-label", label);
+  themeButton.title = label;
 }
 
 function applyLanguage() {
@@ -198,6 +214,7 @@ function applyLanguage() {
   }[state] || "statusReady");
   if (onlineCount === null) onlineCountLabel.textContent = t("onlineMany");
   else updateOnlineCount(onlineCount);
+  applyTheme();
   if (activeQuizView?.type === "categories") renderQuizCategories();
   else if (activeQuizView) renderQuiz(activeQuizView.data, activeQuizView.isResult);
 }
@@ -598,6 +615,12 @@ languageSelect.addEventListener("change", () => {
   locale = languageSelect.value;
   localStorage.setItem("kay-language", locale);
   applyLanguage();
+});
+
+themeButton.addEventListener("click", () => {
+  theme = theme === "dark" ? "light" : "dark";
+  localStorage.setItem("kay-theme", theme);
+  applyTheme();
 });
 
 const presenceStream = new EventSource("/api/presence");
