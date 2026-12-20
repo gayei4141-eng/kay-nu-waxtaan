@@ -25,7 +25,7 @@ Le site est une application web installable (PWA). Sur Android, utilise le bouto
 ## Fonctionnalités et données
 
 - Mise en relation aléatoire, changement de personne, blocage et signalement.
-- Quiz de cinq questions sur le Sénégal, jouable en direct avec la personne rencontrée.
+- Quiz en direct à deux, avec cinq thèmes : Sénégal, géographie, wolof, football et musique/culture.
 - Compteur en direct des visiteurs connectés (chaque onglet actif compte séparément).
 - Messages privés en direct, pseudo facultatif, et interface en français ou en wolof.
 - Les messages et les sessions sont conservés en mémoire et ne survivent pas au redémarrage du serveur. Une session hors ligne expire après une minute. Les signalements sont enregistrés dans `data/reports.jsonl` afin qu’un responsable du service puisse les examiner; ils contiennent des identifiants de session aléatoires, un motif et l’heure, mais pas de contenu de discussion ni de coordonnées personnelles.

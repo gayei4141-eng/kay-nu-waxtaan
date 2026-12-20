@@ -12,58 +12,268 @@ const MAX_MESSAGE_LENGTH = 1000;
 const MAX_MESSAGES_PER_MINUTE = 30;
 const SESSION_TTL_MS = 60_000;
 const QUIZ_RESULT_DELAY_MS = 4_000;
+const QUIZ_CATEGORIES = {
+  senegal: [
+    {
+      prompt: { fr: "Quelle est la capitale du Sénégal ?", wo: "Ban dëkk moo di péeyu Senegaal ?" },
+      options: [
+        { fr: "Thiès", wo: "Thiès" },
+        { fr: "Dakar", wo: "Dakar" },
+        { fr: "Kaolack", wo: "Kaolack" },
+        { fr: "Saint-Louis", wo: "Ndar" },
+      ],
+      correctIndex: 1,
+    },
+    {
+      prompt: { fr: "Combien de régions administratives compte le Sénégal ?", wo: "Ñaata région la Senegaal am ?" },
+      options: ["12", "16", "14", "10"].map((value) => ({ fr: value, wo: value })),
+      correctIndex: 2,
+    },
+    {
+      prompt: { fr: "Quelle monnaie utilise-t-on au Sénégal ?", wo: "Lan mooy xaalisu Senegaal ?" },
+      options: [
+        { fr: "Euro", wo: "Euro" },
+        { fr: "Franc CFA", wo: "Franc CFA" },
+        { fr: "Naira", wo: "Naira" },
+        { fr: "Cedi", wo: "Cedi" },
+      ],
+      correctIndex: 1,
+    },
+    {
+      prompt: { fr: "Quelle est la couleur de l’étoile sur le drapeau du Sénégal ?", wo: "Ban melo la biddiw bi ci raaya Senegaal ?" },
+      options: [
+        { fr: "Rouge", wo: "Xonq" },
+        { fr: "Jaune", wo: "Mboq" },
+        { fr: "Bleue", wo: "Bule" },
+        { fr: "Verte", wo: "Wert" },
+      ],
+      correctIndex: 3,
+    },
+    {
+      prompt: { fr: "Quel jour célèbre-t-on l’indépendance du Sénégal ?", wo: "Ban bis lañuy màggalee bopp-sàkkug Senegaal ?" },
+      options: [
+        { fr: "1er janvier", wo: "1er Saŋwiyee" },
+        { fr: "4 avril", wo: "4 Awril" },
+        { fr: "1er mai", wo: "1er Mee" },
+        { fr: "15 août", wo: "15 Ut" },
+      ],
+      correctIndex: 1,
+    },
+  ],
+  geography: [
+    {
+      prompt: { fr: "Quel océan borde le Sénégal à l’ouest ?", wo: "Ban océaan moo yemale Senegaal ci sowwu ?" },
+      options: [
+        { fr: "L’océan Pacifique", wo: "Océan Pacifique" },
+        { fr: "L’océan Atlantique", wo: "Océan Atlantique" },
+        { fr: "L’océan Indien", wo: "Océan Indien" },
+        { fr: "L’océan Arctique", wo: "Océan Arctique" },
+      ],
+      correctIndex: 1,
+    },
+    {
+      prompt: { fr: "Quelle ville se trouve à l’embouchure du fleuve Sénégal ?", wo: "Ban dëkk moo nekk ci buntu dexu Senegaal ?" },
+      options: [
+        { fr: "Dakar", wo: "Dakar" },
+        { fr: "Kaolack", wo: "Kaolack" },
+        { fr: "Saint-Louis", wo: "Ndar" },
+        { fr: "Touba", wo: "Touba" },
+      ],
+      correctIndex: 2,
+    },
+    {
+      prompt: { fr: "Quelle île historique se trouve au large de Dakar ?", wo: "Ban dëkk bu ndaw moo nekk ci wetu Dakar ?" },
+      options: [
+        { fr: "L’île de Gorée", wo: "Gorée" },
+        { fr: "L’île de Carabane", wo: "Carabane" },
+        { fr: "L’île de Fadiouth", wo: "Fadiouth" },
+        { fr: "L’île de Ngor", wo: "Ngor" },
+      ],
+      correctIndex: 0,
+    },
+    {
+      prompt: { fr: "Le lac Rose se trouve près de quelle grande ville ?", wo: "Ci wetu ban dëkk bu mag la Lac Rose nekk ?" },
+      options: [
+        { fr: "Dakar", wo: "Dakar" },
+        { fr: "Ziguinchor", wo: "Ziguinchor" },
+        { fr: "Tambacounda", wo: "Tambacounda" },
+        { fr: "Kédougou", wo: "Kédougou" },
+      ],
+      correctIndex: 0,
+    },
+    {
+      prompt: { fr: "Quel pays sépare la Casamance du nord du Sénégal ?", wo: "Ban réew moo teg diggante Casamance ak bëj-gànnaar Senegaal ?" },
+      options: [
+        { fr: "La Guinée", wo: "Gine" },
+        { fr: "La Gambie", wo: "Gàmbi" },
+        { fr: "Le Mali", wo: "Mali" },
+        { fr: "La Mauritanie", wo: "Gànnaar" },
+      ],
+      correctIndex: 1,
+    },
+  ],
+  wolof: [
+    {
+      prompt: { fr: "En wolof, que signifie « Nanga def ? »", wo: "« Nanga def ? » dafay tekki lan ?" },
+      options: [
+        { fr: "Merci", wo: "Jërëjëf" },
+        { fr: "Comment vas-tu ?", wo: "Naka nga def ?" },
+        { fr: "Au revoir", wo: "Ba beneen" },
+        { fr: "Bonne nuit", wo: "Fanaan ak jàmm" },
+      ],
+      correctIndex: 1,
+    },
+    {
+      prompt: { fr: "Que veut dire « Jërëjëf » ?", wo: "« Jërëjëf » di tekki lan ?" },
+      options: [
+        { fr: "Bonjour", wo: "Asalaam maalekum" },
+        { fr: "Merci", wo: "Jërëjëf" },
+        { fr: "À bientôt", wo: "Ba beneen" },
+        { fr: "S’il te plaît", wo: "Su la neexee" },
+      ],
+      correctIndex: 1,
+    },
+    {
+      prompt: { fr: "Que signifie le mot « waxtaan » ?", wo: "Lan la baat bi « waxtaan » di tekki ?" },
+      options: [
+        { fr: "Une famille", wo: "Njaboot" },
+        { fr: "Un repas", wo: "Lekket" },
+        { fr: "Une conversation", wo: "Waxtaan" },
+        { fr: "Un voyage", wo: "Tukki" },
+      ],
+      correctIndex: 2,
+    },
+    {
+      prompt: { fr: "Que veut dire « Ba beneen » ?", wo: "« Ba beneen » di tekki lan ?" },
+      options: [
+        { fr: "À bientôt / au revoir", wo: "Ba beneen" },
+        { fr: "Bonne chance", wo: "Yàlla na la yombal" },
+        { fr: "Merci", wo: "Jërëjëf" },
+        { fr: "Bonne nuit", wo: "Fanaan ak jàmm" },
+      ],
+      correctIndex: 0,
+    },
+    {
+      prompt: { fr: "Quelle expression peut répondre à « Nanga def ? » pour dire que ça va ?", wo: "Nan nga tontu ngir wax ne yaa ngi fi rekk ?" },
+      options: [
+        { fr: "Ba beneen", wo: "Ba beneen" },
+        { fr: "Mangi fi rekk", wo: "Mangi fi rekk" },
+        { fr: "Jërëjëf", wo: "Jërëjëf" },
+        { fr: "Jàmm nga fanane", wo: "Jàmm nga fanane" },
+      ],
+      correctIndex: 1,
+    },
+  ],
+  football: [
+    {
+      prompt: { fr: "Quelle équipe le Sénégal a-t-il battue en finale de la CAN 2021 ?", wo: "Ban équipe la Senegaal daan ci final CAN 2021 ?" },
+      options: [
+        { fr: "Le Maroc", wo: "Maroc" },
+        { fr: "L’Algérie", wo: "Algérie" },
+        { fr: "L’Égypte", wo: "Egypte" },
+        { fr: "Le Nigeria", wo: "Nigeria" },
+      ],
+      correctIndex: 2,
+    },
+    {
+      prompt: { fr: "Qui a marqué le tir au but décisif du Sénégal en finale de la CAN 2021 ?", wo: "Kan moo dugal penalty bu am solo ci final CAN 2021 ?" },
+      options: [
+        { fr: "Kalidou Koulibaly", wo: "Kalidou Koulibaly" },
+        { fr: "Sadio Mané", wo: "Sadio Mané" },
+        { fr: "Idrissa Gana Gueye", wo: "Idrissa Gana Gueye" },
+        { fr: "Ismaïla Sarr", wo: "Ismaïla Sarr" },
+      ],
+      correctIndex: 1,
+    },
+    {
+      prompt: { fr: "Quel est le surnom de l’équipe nationale du Sénégal ?", wo: "Lan mooy turu équipe nationale Senegaal ?" },
+      options: [
+        { fr: "Les Lions de la Teranga", wo: "Gaayi Teranga" },
+        { fr: "Les Éléphants", wo: "Elephant yi" },
+        { fr: "Les Aigles", wo: "Njay yi" },
+        { fr: "Les Panthères", wo: "Panthère yi" },
+      ],
+      correctIndex: 0,
+    },
+    {
+      prompt: { fr: "Quel pays a accueilli la CAN 2021, jouée en 2022 ?", wo: "Ban réew moo dalal CAN 2021 bi ñu foote ci 2022 ?" },
+      options: [
+        { fr: "Le Ghana", wo: "Ghana" },
+        { fr: "Le Cameroun", wo: "Kameruun" },
+        { fr: "La Côte d’Ivoire", wo: "Côte d’Ivoire" },
+        { fr: "Le Maroc", wo: "Maroc" },
+      ],
+      correctIndex: 1,
+    },
+    {
+      prompt: { fr: "À quel poste joue Édouard Mendy ?", wo: "Ci ban poste la Édouard Mendy di foote ?" },
+      options: [
+        { fr: "Défenseur", wo: "Défenseur" },
+        { fr: "Milieu de terrain", wo: "Milieu de terrain" },
+        { fr: "Gardien de but", wo: "Gardien de but" },
+        { fr: "Attaquant", wo: "Attaquant" },
+      ],
+      correctIndex: 2,
+    },
+  ],
+  music: [
+    {
+      prompt: { fr: "Le mbalax est principalement…", wo: "Mbalax mooy lu mel ni lan ?" },
+      options: [
+        { fr: "Un instrument à cordes", wo: "Instrument bu am cordes" },
+        { fr: "Un genre musical", wo: "Xeetu woy" },
+        { fr: "Une danse classique", wo: "Tànn bu màgg" },
+        { fr: "Un plat sénégalais", wo: "Lekk bu Senegaal" },
+      ],
+      correctIndex: 1,
+    },
+    {
+      prompt: { fr: "Le sabar est un…", wo: "Sabar mooy lan ?" },
+      options: [
+        { fr: "Un instrument à vent", wo: "Instrument bu ñuy yëngal ak ngëm" },
+        { fr: "Un instrument à clavier", wo: "Instrument bu am touches" },
+        { fr: "Un tambour", wo: "Tàmbër" },
+        { fr: "Un instrument à cordes", wo: "Instrument bu am cordes" },
+      ],
+      correctIndex: 2,
+    },
+    {
+      prompt: { fr: "La kora est un instrument…", wo: "Kora mooy instrument bu…" },
+      options: [
+        { fr: "À cordes", wo: "Am cordes" },
+        { fr: "À vent", wo: "Ñuy yëngal ak ngëm" },
+        { fr: "À clavier", wo: "Am touches" },
+        { fr: "À percussion", wo: "Ñuy dóor" },
+      ],
+      correctIndex: 0,
+    },
+    {
+      prompt: { fr: "Youssou N’Dour est surtout connu comme…", wo: "Youssou N’Dour mooy ku ñu xam lool ni…" },
+      options: [
+        { fr: "Un footballeur", wo: "Footballeer" },
+        { fr: "Un réalisateur", wo: "Réalisateur" },
+        { fr: "Un écrivain", wo: "Bindkat" },
+        { fr: "Un chanteur", wo: "Woykat" },
+      ],
+      correctIndex: 3,
+    },
+    {
+      prompt: { fr: "Dans les traditions ouest-africaines, un griot est notamment…", wo: "Ci aada Afrik sowwu, gewel mooy…" },
+      options: [
+        { fr: "Un navigateur", wo: "Boroom gaal" },
+        { fr: "Un musicien et conteur", wo: "Woykat ak nettalikatu léeb" },
+        { fr: "Un médecin", wo: "Doktoor" },
+        { fr: "Un architecte", wo: "Architecte" },
+      ],
+      correctIndex: 1,
+    },
+  ],
+};
 const users = new Map();
 const rooms = new Map();
 const waiting = [];
 const reportsByUser = new Map();
 const presenceStreams = new Set();
-const QUIZ_QUESTIONS = [
-  {
-    prompt: { fr: "Quelle est la capitale du Sénégal ?", wo: "Ban dëkk moo di péeyu Senegaal ?" },
-    options: [
-      { fr: "Thiès", wo: "Thiès" },
-      { fr: "Dakar", wo: "Dakar" },
-      { fr: "Kaolack", wo: "Kaolack" },
-      { fr: "Saint-Louis", wo: "Ndar" },
-    ],
-    correctIndex: 1,
-  },
-  {
-    prompt: { fr: "Combien de régions administratives compte le Sénégal ?", wo: "Ñaata région la Senegaal am ?" },
-    options: ["12", "16", "14", "10"].map((value) => ({ fr: value, wo: value })),
-    correctIndex: 2,
-  },
-  {
-    prompt: { fr: "Quelle monnaie utilise-t-on au Sénégal ?", wo: "Lan mooy xaalisu Senegaal ?" },
-    options: [
-      { fr: "Euro", wo: "Euro" },
-      { fr: "Franc CFA", wo: "Franc CFA" },
-      { fr: "Naira", wo: "Naira" },
-      { fr: "Cedi", wo: "Cedi" },
-    ],
-    correctIndex: 1,
-  },
-  {
-    prompt: { fr: "Quelle est la couleur de l’étoile sur le drapeau du Sénégal ?", wo: "Ban melo la biddiw bi ci raaya Senegaal ?" },
-    options: [
-      { fr: "Rouge", wo: "Xonq" },
-      { fr: "Jaune", wo: "Mboq" },
-      { fr: "Bleue", wo: "Bule" },
-      { fr: "Verte", wo: "Wert" },
-    ],
-    correctIndex: 3,
-  },
-  {
-    prompt: { fr: "Quel jour célèbre-t-on l’indépendance du Sénégal ?", wo: "Ban bis lañuy màggalee bopp-sàkkug Senegaal ?" },
-    options: [
-      { fr: "1er janvier", wo: "1er Saŋwiyee" },
-      { fr: "4 avril", wo: "4 Awril" },
-      { fr: "1er mai", wo: "1er Mee" },
-      { fr: "15 août", wo: "15 Ut" },
-    ],
-    correctIndex: 1,
-  },
-];
 const MIME_TYPES = {
   ".css": "text/css; charset=utf-8",
   ".html": "text/html; charset=utf-8",
@@ -106,10 +316,12 @@ function getQuizScores(room, token) {
 
 function emitQuizQuestion(room, token) {
   const quiz = room.quiz;
-  const question = QUIZ_QUESTIONS[quiz.index];
+  const questions = QUIZ_CATEGORIES[quiz.category];
+  const question = questions[quiz.index];
   emit(users.get(token), "quiz-question", {
     index: quiz.index,
-    total: QUIZ_QUESTIONS.length,
+    total: questions.length,
+    category: quiz.category,
     prompt: question.prompt,
     options: question.options,
     scores: getQuizScores(room, token),
@@ -120,10 +332,12 @@ function emitQuizQuestion(room, token) {
 
 function emitQuizResult(room, token) {
   const quiz = room.quiz;
-  const question = QUIZ_QUESTIONS[quiz.index];
+  const questions = QUIZ_CATEGORIES[quiz.category];
+  const question = questions[quiz.index];
   emit(users.get(token), "quiz-result", {
     index: quiz.index,
-    total: QUIZ_QUESTIONS.length,
+    total: questions.length,
+    category: quiz.category,
     prompt: question.prompt,
     options: question.options,
     correctIndex: question.correctIndex,
@@ -136,14 +350,15 @@ function emitQuizResult(room, token) {
 
 function finishQuizQuestion(room) {
   const quiz = room.quiz;
-  const question = QUIZ_QUESTIONS[quiz.index];
+  const questions = QUIZ_CATEGORIES[quiz.category];
+  const question = questions[quiz.index];
   for (const token of room.members) {
     if (quiz.answers.get(token) === question.correctIndex) {
       quiz.scores.set(token, quiz.scores.get(token) + 1);
     }
   }
   quiz.hasResult = true;
-  quiz.finished = quiz.index === QUIZ_QUESTIONS.length - 1;
+  quiz.finished = quiz.index === questions.length - 1;
   for (const token of room.members) emitQuizResult(room, token);
   if (quiz.finished) return;
 
@@ -416,11 +631,17 @@ async function handleApi(req, res, url) {
       sendJson(res, 400, { error: "Tu dois être en conversation pour lancer un quiz." });
       return;
     }
+    const category = typeof body.category === "string" ? body.category : "senegal";
+    if (!Object.hasOwn(QUIZ_CATEGORIES, category)) {
+      sendJson(res, 400, { error: "Choisis une catégorie de quiz valide." });
+      return;
+    }
     if (room.quiz) {
       sendJson(res, 409, { error: "Un quiz est déjà en cours." });
       return;
     }
     room.quiz = {
+      category,
       index: 0,
       answers: new Map(),
       scores: new Map(room.members.map((token) => [token, 0])),
@@ -437,7 +658,7 @@ async function handleApi(req, res, url) {
     const room = rooms.get(user.roomId);
     const quiz = room?.quiz;
     const answerIndex = body.answerIndex;
-    const question = quiz && QUIZ_QUESTIONS[quiz.index];
+    const question = quiz && QUIZ_CATEGORIES[quiz.category][quiz.index];
     if (!quiz || quiz.hasResult || !Number.isInteger(answerIndex)
       || answerIndex < 0 || answerIndex >= question.options.length) {
       sendJson(res, 400, { error: "Choisis une réponse valide pour le quiz en cours." });

@@ -151,25 +151,28 @@ test("matched users can play a shared quiz and receive individual scores", async
     await Promise.all([post(first, "match"), post(second, "match")]);
     await Promise.all([nextEvent(firstEvents, "matched"), nextEvent(secondEvents, "matched")]);
 
-    const started = await post(first, "quiz/start");
+    const invalidCategory = await post(first, "quiz/start", { category: "unknown" });
+    assert.equal(invalidCategory.status, 400);
+    const started = await post(first, "quiz/start", { category: "football" });
     assert.equal(started.status, 201);
     const [firstQuestion, secondQuestion] = await Promise.all([
       nextEvent(firstEvents, "quiz-question"),
       nextEvent(secondEvents, "quiz-question"),
     ]);
     assert.equal(firstQuestion.total, 5);
-    assert.equal(firstQuestion.prompt.fr, "Quelle est la capitale du Sénégal ?");
+    assert.equal(firstQuestion.category, "football");
+    assert.equal(firstQuestion.prompt.fr, "Quelle équipe le Sénégal a-t-il battue en finale de la CAN 2021 ?");
     assert.equal(Object.hasOwn(firstQuestion, "correctIndex"), false);
     assert.deepEqual(firstQuestion.scores, { mine: 0, opponent: 0 });
     assert.deepEqual(secondQuestion.scores, { mine: 0, opponent: 0 });
 
     const invalidAnswer = await post(first, "quiz/answer", { answerIndex: -1 });
     assert.equal(invalidAnswer.status, 400);
-    const correctAnswer = await post(first, "quiz/answer", { answerIndex: 1 });
+    const correctAnswer = await post(first, "quiz/answer", { answerIndex: 2 });
     assert.equal(correctAnswer.status, 200);
-    const duplicateAnswer = await post(first, "quiz/answer", { answerIndex: 1 });
+    const duplicateAnswer = await post(first, "quiz/answer", { answerIndex: 2 });
     assert.equal(duplicateAnswer.status, 409);
-    const partnerAnswer = await post(second, "quiz/answer", { answerIndex: 0 });
+    const partnerAnswer = await post(second, "quiz/answer", { answerIndex: 1 });
     assert.equal(partnerAnswer.status, 200);
 
     const [firstResult, secondResult] = await Promise.all([
@@ -180,7 +183,7 @@ test("matched users can play a shared quiz and receive individual scores", async
     assert.equal(secondResult.mineCorrect, false);
     assert.deepEqual(firstResult.scores, { mine: 1, opponent: 0 });
     assert.deepEqual(secondResult.scores, { mine: 0, opponent: 1 });
-    assert.equal(firstResult.correctIndex, 1);
+    assert.equal(firstResult.correctIndex, 2);
 
     const [nextFirstQuestion, nextSecondQuestion] = await Promise.all([
       nextEvent(firstEvents, "quiz-question", 6000),

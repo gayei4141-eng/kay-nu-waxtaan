@@ -2,7 +2,9 @@ const translations = {
   fr: {
     private: "Anonyme par défaut", eyebrow: "LE SÉNÉGAL SE RENCONTRE ICI",
     onlineOne: "visiteur en ligne", onlineMany: "visiteurs en ligne",
-    quizButton: "Quiz", quizTitle: "Quiz Sénégal", quizSubtitle: "5 questions pour tester tes connaissances",
+    quizButton: "Quiz", quizTitle: "Quiz", quizSubtitle: "5 questions pour tester tes connaissances",
+    quizPickCategory: "Choisis une catégorie", quizCategorySubtitle: "Choisis un thème pour jouer ensemble.",
+    quizCancel: "Retour à la conversation",
     quizQuestion: "Question", quizYourScore: "Toi", quizPartnerScore: "L’autre joueur",
     quizChoose: "Choisis une réponse.", quizSending: "Envoi de ta réponse…",
     quizWaiting: "Réponse envoyée. En attente de l’autre joueur…", quizCorrect: "Bonne réponse !",
@@ -39,7 +41,9 @@ const translations = {
   wo: {
     private: "Sa turu bind, sa turu telefon", eyebrow: "SÉNÉGAL YÉPP ÑOOY WAxtAAN",
     onlineOne: "nit ci site bi", onlineMany: "nit ñi ci site bi",
-    quizButton: "Quiz", quizTitle: "Quiz Senegaal", quizSubtitle: "5 laaj ngir xam li nga xam",
+    quizButton: "Quiz", quizTitle: "Quiz", quizSubtitle: "5 laaj ngir xam li nga xam",
+    quizPickCategory: "Tànnal benn xeet", quizCategorySubtitle: "Tànnal benn tema ngir ngeen foote ñaar.",
+    quizCancel: "Delluwaat ci waxtaan bi",
     quizQuestion: "Laaj", quizYourScore: "Yaw", quizPartnerScore: "Nit ki",
     quizChoose: "Tànnal benn tontu.", quizSending: "Yónnee nañu sa tontu…",
     quizWaiting: "Sa tontu dem na. Nu ngi xaar tontu nit ki…", quizCorrect: "Tontu bi dëgg la!",
@@ -74,6 +78,34 @@ const translations = {
     matchAgain: "Seet nit", anonymous: "Nit ku amul tur", theySay: "wax na", youSay: "yaw",
   },
 };
+
+const quizCategories = [
+  {
+    id: "senegal", icon: "🇸🇳",
+    name: { fr: "Sénégal", wo: "Senegaal" },
+    description: { fr: "Culture et repères du pays", wo: "Xibaar ci Senegaal" },
+  },
+  {
+    id: "geography", icon: "🗺️",
+    name: { fr: "Géographie", wo: "Geografii" },
+    description: { fr: "Villes, régions et paysages", wo: "Dëkk, région ak barab" },
+  },
+  {
+    id: "wolof", icon: "💬",
+    name: { fr: "Wolof", wo: "Wolof" },
+    description: { fr: "Mots et expressions", wo: "Baat ak wax" },
+  },
+  {
+    id: "football", icon: "⚽",
+    name: { fr: "Football", wo: "Footbal" },
+    description: { fr: "Les Lions, la CAN et ses dates", wo: "Gaayi, CAN ak jamono yu mag" },
+  },
+  {
+    id: "music", icon: "🎵",
+    name: { fr: "Musique & culture", wo: "Woy ak aada" },
+    description: { fr: "Artistes, rythmes et instruments", wo: "Woykat, rythme ak instrument" },
+  },
+];
 
 const $ = (selector) => document.querySelector(selector);
 const languageSelect = $("#language");
@@ -141,7 +173,8 @@ function applyLanguage() {
   }[state] || "statusReady");
   if (onlineCount === null) onlineCountLabel.textContent = t("onlineMany");
   else updateOnlineCount(onlineCount);
-  if (activeQuizView) renderQuiz(activeQuizView.data, activeQuizView.isResult);
+  if (activeQuizView?.type === "categories") renderQuizCategories();
+  else if (activeQuizView) renderQuiz(activeQuizView.data, activeQuizView.isResult);
 }
 
 function setState(nextState) {
@@ -185,9 +218,59 @@ function addQuizText(tagName, className, text) {
   return element;
 }
 
+function startQuiz(categoryId, button) {
+  quizPanel.querySelectorAll(".quiz-category").forEach((categoryButton) => {
+    categoryButton.disabled = true;
+  });
+  button.disabled = true;
+  post("/api/quiz/start", { category: categoryId }).catch((error) => {
+    closeQuiz();
+    showToast(error.message === "Failed to fetch" ? t("toastNetwork") : error.message || t("quizStartError"));
+  });
+}
+
+function renderQuizCategories() {
+  quizActive = true;
+  activeQuizView = { type: "categories" };
+  setState("matched");
+  quizPanel.replaceChildren();
+
+  const header = document.createElement("div");
+  header.append(
+    addQuizText("h2", "quiz-title", t("quizPickCategory")),
+    addQuizText("p", "quiz-subtitle", t("quizCategorySubtitle")),
+  );
+  quizPanel.append(header);
+
+  const grid = document.createElement("div");
+  grid.className = "quiz-category-grid";
+  quizCategories.forEach((category) => {
+    const button = document.createElement("button");
+    button.className = "quiz-category";
+    button.type = "button";
+    const icon = addQuizText("span", "quiz-category-icon", category.icon);
+    icon.setAttribute("aria-hidden", "true");
+    const details = document.createElement("span");
+    details.className = "quiz-category-details";
+    details.append(
+      addQuizText("strong", "quiz-category-name", category.name[locale] || category.name.fr),
+      addQuizText("small", "quiz-category-description", category.description[locale] || category.description.fr),
+    );
+    button.append(icon, details);
+    button.addEventListener("click", () => startQuiz(category.id, button));
+    grid.append(button);
+  });
+  quizPanel.append(grid);
+
+  const cancelButton = addQuizText("button", "quiz-exit", t("quizCancel"));
+  cancelButton.type = "button";
+  cancelButton.addEventListener("click", closeQuiz);
+  quizPanel.append(cancelButton);
+}
+
 function renderQuiz(data, isResult) {
   quizActive = true;
-  activeQuizView = { data, isResult };
+  activeQuizView = { type: "game", data, isResult };
   setState("matched");
   quizPanel.replaceChildren();
 
@@ -195,7 +278,7 @@ function renderQuiz(data, isResult) {
   header.className = "quiz-header";
   const heading = document.createElement("div");
   heading.append(
-    addQuizText("h2", "quiz-title", t("quizTitle")),
+    addQuizText("h2", "quiz-title", `${t("quizTitle")} · ${quizCategories.find((category) => category.id === data.category)?.name[locale] || data.category}`),
     addQuizText("p", "quiz-subtitle", t("quizSubtitle")),
   );
   header.append(
@@ -384,16 +467,7 @@ async function ensureSession() {
   openEventStream();
 }
 
-  quizButton.addEventListener("click", async () => {
-    quizButton.disabled = true;
-    try {
-      await post("/api/quiz/start");
-    } catch (error) {
-      showToast(error.message === "Failed to fetch" ? t("toastNetwork") : error.message || t("quizStartError"));
-    } finally {
-      quizButton.disabled = false;
-    }
-  });
+  quizButton.addEventListener("click", renderQuizCategories);
 
 startForm.addEventListener("submit", async (event) => {
   event.preventDefault();
