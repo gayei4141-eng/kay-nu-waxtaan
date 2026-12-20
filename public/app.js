@@ -1,6 +1,9 @@
 const translations = {
   fr: {
     private: "Anonyme par défaut", eyebrow: "LE SÉNÉGAL SE RENCONTRE ICI",
+    installApp: "Installer", installTitle: "Installer Kay Ñu Waxtaan",
+    installInstructions: "Sur Android, choisis « Installer l’application » ou « Ajouter à l’écran d’accueil » dans le menu du navigateur. Sur iPhone/iPad, dans Safari, touche Partager puis « Sur l’écran d’accueil ».",
+    close: "Compris", toastInstallError: "L’installation n’a pas pu démarrer. Utilise le menu de ton navigateur.",
     headline: 'Un bonjour.<br>Et tout <span>commence.</span>',
     intro: "Fais connaissance avec quelqu’un de nouveau. Pas de profil à remplir, pas de numéro à donner. Juste deux personnes et une conversation.",
     people: "Des rencontres, sans frontières.", safeTitle: "À ton rythme", safeText: "Tu gardes le contrôle.",
@@ -25,6 +28,9 @@ const translations = {
   },
   wo: {
     private: "Sa turu bind, sa turu telefon", eyebrow: "SÉNÉGAL YÉPP ÑOOY WAxtAAN",
+    installApp: "Yebbi", installTitle: "Yebbi Kay Ñu Waxtaan",
+    installInstructions: "Ci Android, tànnal « Installer l’application » walla « Ajouter à l’écran d’accueil » ci menu bi. Ci iPhone/iPad, ci Safari, cuqal Séddale te tànnal « Sur l’écran d’accueil ».",
+    close: "Baax na", toastInstallError: "Yebbi bi mëneesula tàmbali. Jëfandikool menu sa navigateur.",
     headline: 'Nanga def.<br>Waxtaan bi <span>tàmbali na.</span>',
     intro: "Xamale ak kenn ku bees. Amul profil, amul nimero telefon. Ñaar rekk ak waxtaan.",
     people: "Nit ñi dañuy daje ci bépp barab.", safeTitle: "Sa yoon", safeText: "Yow ngay dogal.",
@@ -62,12 +68,15 @@ const statusIndicator = $("#status-indicator");
 const statusText = $("#status-text");
 const toast = $("#toast");
 const reportDialog = $("#report-dialog");
+const installButton = $("#install-button");
+const installDialog = $("#install-dialog");
 let locale = localStorage.getItem("kay-language") === "wo" ? "wo" : "fr";
 let sessionToken = null;
 let eventStream = null;
 let state = "ready";
 let currentPartner = "";
 let toastTimer;
+let deferredInstallPrompt = null;
 const receivedMessages = new Set();
 
 function t(key) {
@@ -323,6 +332,31 @@ languageSelect.addEventListener("change", () => {
   locale = languageSelect.value;
   localStorage.setItem("kay-language", locale);
   applyLanguage();
+});
+
+installButton.hidden = window.matchMedia("(display-mode: standalone)").matches
+  || navigator.standalone === true;
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+});
+window.addEventListener("appinstalled", () => {
+  deferredInstallPrompt = null;
+  installButton.hidden = true;
+});
+installButton.addEventListener("click", async () => {
+  if (!deferredInstallPrompt) {
+    installDialog.showModal();
+    return;
+  }
+  try {
+    await deferredInstallPrompt.prompt();
+    const choice = await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    if (choice.outcome === "accepted") installButton.hidden = true;
+  } catch {
+    showToast(t("toastInstallError"));
+  }
 });
 
 applyLanguage();

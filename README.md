@@ -18,6 +18,10 @@ Deux sessions de navigateur (ou deux téléphones) peuvent se retrouver en ouvra
 
 Le dépôt contient `render.yaml` pour configurer le serveur. [Déployer gratuitement sur Render](https://render.com/deploy?repo=https://github.com/gayei4141-eng/kay-nu-waxtaan), connecte-toi ou crée un compte Render, puis confirme la création du **Blueprint**. Render installera le projet et démarrera le serveur. Une fois le déploiement terminé, l’adresse HTTPS fournie par Render sera accessible aux visiteurs. Le forfait gratuit peut mettre le service en veille après une période d’inactivité.
 
+## Installer sur un téléphone
+
+Le site est une application web installable (PWA). Sur Android, utilise le bouton **Installer** du site ou l’option d’installation du navigateur. Sur iPhone/iPad, ouvre le site dans Safari, touche **Partager**, puis **Sur l’écran d’accueil**. L’application utilise les mêmes fonctionnalités en ligne que le site et nécessite une connexion Internet pour discuter.
+
 ## Fonctionnalités et données
 
 - Mise en relation aléatoire, changement de personne, blocage et signalement.

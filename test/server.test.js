@@ -45,6 +45,29 @@ async function post(token, endpoint, body = {}) {
   });
 }
 
+test("serves installable app manifest and its phone icons", async () => {
+  const manifestResponse = await fetch(`${baseUrl}/manifest.webmanifest`);
+  assert.equal(manifestResponse.status, 200);
+  assert.match(manifestResponse.headers.get("content-type"), /application\/manifest\+json/);
+  const manifest = await manifestResponse.json();
+  for (const size of ["192x192", "512x512"]) {
+    const icon = manifest.icons.find((entry) => entry.sizes === size && entry.purpose === "any");
+    assert.ok(icon, `missing ${size} app icon`);
+    const response = await fetch(new URL(icon.src, baseUrl));
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("content-type"), /image\/png/);
+  }
+  const maskableIcon = manifest.icons.find((entry) => entry.purpose === "maskable");
+  assert.ok(maskableIcon, "missing maskable icon");
+  const response = await fetch(new URL(maskableIcon.src, baseUrl));
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type"), /image\/png/);
+
+  const appleIcon = await fetch(`${baseUrl}/icons/icon-180.png`);
+  assert.equal(appleIcon.status, 200);
+  assert.match(appleIcon.headers.get("content-type"), /image\/png/);
+});
+
 async function openEvents(token) {
   const response = await fetch(`${baseUrl}/api/events?token=${encodeURIComponent(token)}`);
   return { reader: response.body.getReader(), buffer: "" };
