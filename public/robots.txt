@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://kay-nu-waxtaan.onrender.com/sitemap.xml
