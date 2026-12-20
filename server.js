@@ -15,6 +15,7 @@ const users = new Map();
 const rooms = new Map();
 const waiting = [];
 const reportsByUser = new Map();
+const presenceStreams = new Set();
 const MIME_TYPES = {
   ".css": "text/css; charset=utf-8",
   ".html": "text/html; charset=utf-8",
@@ -38,6 +39,13 @@ function sendJson(res, status, value) {
 function emit(user, event, data = {}) {
   if (!user.stream || user.stream.destroyed) return;
   user.stream.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+}
+
+function broadcastPresence() {
+  const frame = `event: count\ndata: ${JSON.stringify({ count: presenceStreams.size })}\n\n`;
+  for (const stream of presenceStreams) {
+    if (!stream.destroyed) stream.write(frame);
+  }
 }
 
 async function readJson(req) {
@@ -170,6 +178,27 @@ async function serveStatic(pathname, res) {
 }
 
 async function handleApi(req, res, url) {
+  if (req.method === "GET" && url.pathname === "/api/presence") {
+    res.writeHead(200, {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+      "X-Accel-Buffering": "no",
+      "X-Content-Type-Options": "nosniff",
+    });
+    presenceStreams.add(res);
+    res.write("retry: 2000\n\n");
+    broadcastPresence();
+    const heartbeat = setInterval(() => {
+      if (!res.destroyed) res.write(": keep-alive\n\n");
+    }, 25_000);
+    res.on("close", () => {
+      clearInterval(heartbeat);
+      if (presenceStreams.delete(res)) broadcastPresence();
+    });
+    return;
+  }
+
   if (req.method === "GET" && url.pathname === "/api/health") {
     sendJson(res, 200, { ok: true });
     return;
@@ -352,6 +381,7 @@ server.listen(PORT, HOST, () => {
 });
 
 function shutdown() {
+  for (const stream of presenceStreams) stream.end();
   for (const user of users.values()) {
     if (user.stream) user.stream.end();
   }

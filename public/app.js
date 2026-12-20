@@ -1,6 +1,7 @@
 const translations = {
   fr: {
     private: "Anonyme par défaut", eyebrow: "LE SÉNÉGAL SE RENCONTRE ICI",
+    onlineOne: "visiteur en ligne", onlineMany: "visiteurs en ligne",
     installApp: "Installer", installTitle: "Installer Kay Ñu Waxtaan",
     installInstructions: "Sur Android, choisis « Installer l’application » ou « Ajouter à l’écran d’accueil » dans le menu du navigateur. Sur iPhone/iPad, dans Safari, touche Partager puis « Sur l’écran d’accueil ».",
     close: "Compris", toastInstallError: "L’installation n’a pas pu démarrer. Utilise le menu de ton navigateur.",
@@ -28,6 +29,7 @@ const translations = {
   },
   wo: {
     private: "Sa turu bind, sa turu telefon", eyebrow: "SÉNÉGAL YÉPP ÑOOY WAxtAAN",
+    onlineOne: "nit ci site bi", onlineMany: "nit ñi ci site bi",
     installApp: "Yebbi", installTitle: "Yebbi Kay Ñu Waxtaan",
     installInstructions: "Ci Android, tànnal « Installer l’application » walla « Ajouter à l’écran d’accueil » ci menu bi. Ci iPhone/iPad, ci Safari, cuqal Séddale te tànnal « Sur l’écran d’accueil ».",
     close: "Baax na", toastInstallError: "Yebbi bi mëneesula tàmbali. Jëfandikool menu sa navigateur.",
@@ -70,6 +72,8 @@ const toast = $("#toast");
 const reportDialog = $("#report-dialog");
 const installButton = $("#install-button");
 const installDialog = $("#install-dialog");
+const onlineCountNumber = $("#online-count-number");
+const onlineCountLabel = $("#online-count-label");
 let locale = localStorage.getItem("kay-language") === "wo" ? "wo" : "fr";
 let sessionToken = null;
 let eventStream = null;
@@ -77,10 +81,18 @@ let state = "ready";
 let currentPartner = "";
 let toastTimer;
 let deferredInstallPrompt = null;
+let onlineCount = null;
 const receivedMessages = new Set();
 
 function t(key) {
   return translations[locale][key] || translations.fr[key] || key;
+}
+
+function updateOnlineCount(count) {
+  if (!Number.isSafeInteger(count) || count < 0) return;
+  onlineCount = count;
+  onlineCountNumber.textContent = String(count);
+  onlineCountLabel.textContent = t(count === 1 ? "onlineOne" : "onlineMany");
 }
 
 function applyLanguage() {
@@ -105,6 +117,8 @@ function applyLanguage() {
     ready: "statusReady", connecting: "statusConnecting", waiting: "statusWaiting",
     matched: "statusMatched", left: "statusLeft",
   }[state] || "statusReady");
+  if (onlineCount === null) onlineCountLabel.textContent = t("onlineMany");
+  else updateOnlineCount(onlineCount);
 }
 
 function setState(nextState) {
@@ -333,6 +347,16 @@ languageSelect.addEventListener("change", () => {
   localStorage.setItem("kay-language", locale);
   applyLanguage();
 });
+
+const presenceStream = new EventSource("/api/presence");
+presenceStream.addEventListener("count", (event) => {
+  updateOnlineCount(JSON.parse(event.data).count);
+});
+presenceStream.onerror = () => {
+  onlineCount = null;
+  onlineCountNumber.textContent = "—";
+  onlineCountLabel.textContent = t("onlineMany");
+};
 
 installButton.hidden = window.matchMedia("(display-mode: standalone)").matches
   || navigator.standalone === true;

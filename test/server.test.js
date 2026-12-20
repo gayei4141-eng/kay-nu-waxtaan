@@ -49,6 +49,23 @@ test("publishes search metadata and discovery files for the official Senegalese 
   assert.match(await sitemapResponse.text(), /<loc>https:\/\/kay-nu-waxtaan-rms6\.onrender\.com\/<\/loc>/);
 });
 
+test("broadcasts the number of visitors with an active presence connection", async () => {
+  const firstResponse = await fetch(`${baseUrl}/api/presence`);
+  assert.equal(firstResponse.status, 200);
+  const first = { reader: firstResponse.body.getReader(), buffer: "" };
+  assert.deepEqual(await nextEvent(first, "count"), { count: 1 });
+
+  const secondResponse = await fetch(`${baseUrl}/api/presence`);
+  assert.equal(secondResponse.status, 200);
+  const second = { reader: secondResponse.body.getReader(), buffer: "" };
+  assert.deepEqual(await nextEvent(second, "count"), { count: 2 });
+  assert.deepEqual(await nextEvent(first, "count"), { count: 2 });
+
+  await second.reader.cancel();
+  assert.deepEqual(await nextEvent(first, "count"), { count: 1 });
+  await first.reader.cancel();
+});
+
 async function createSession(nickname = "") {
   const response = await fetch(`${baseUrl}/api/session`, {
     method: "POST",
