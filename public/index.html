@@ -135,6 +135,7 @@
               <p id="welcome-copy" data-i18n="welcomeCopy">Lance-toi et découvre qui est de l’autre côté.</p>
             </div>
           </div>
+          <section id="quiz-panel" class="quiz-panel" aria-label="Quiz" aria-live="polite" hidden></section>
 
           <form id="start-form" class="start-form">
             <label class="nickname-label" for="nickname" data-i18n="nicknameLabel">TON PSEUDO <span data-i18n="optional">(facultatif)</span></label>
@@ -146,6 +147,7 @@
               <button id="start-button" class="start-button" type="submit"><span data-i18n="start">Trouver quelqu’un</span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
             </div>
             <div id="chat-controls" class="chat-controls" hidden>
+              <button id="quiz-button" class="quiz-button" type="button"><span aria-hidden="true">✦</span><span data-i18n="quizButton">Quiz</span></button>
               <button id="next-button" class="next-button" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M17 7h3V4m-.5 3a8 8 0 0 0-13.2-1.8M7 17H4v3m.5-3a8 8 0 0 0 13.2 1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="next">Suivant</span></button>
               <button id="block-button" class="safety-button" type="button" aria-label="Bloquer"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.7"/><path d="m6 6 12 12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span data-i18n="block">Bloquer</span></button>
               <button id="report-button" class="safety-button" type="button" aria-label="Signaler"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 21V5m0 0c5-4 9 4 14 0v10c-5 4-9-4-14 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="report">Signaler</span></button>

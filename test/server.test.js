@@ -112,9 +112,9 @@ async function openEvents(token) {
   return { reader: response.body.getReader(), buffer: "" };
 }
 
-async function nextEvent(client, eventName) {
+async function nextEvent(client, eventName, timeoutMs = 3000) {
   const decoder = new TextDecoder();
-  const deadline = Date.now() + 3000;
+  const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     let timer;
     let result;
@@ -122,7 +122,7 @@ async function nextEvent(client, eventName) {
       result = await Promise.race([
         client.reader.read(),
         new Promise((_, reject) => {
-          timer = setTimeout(() => reject(new Error(`Timed out waiting for ${eventName}`)), 3000);
+          timer = setTimeout(() => reject(new Error(`Timed out waiting for ${eventName}`)), timeoutMs);
         }),
       ]);
     } finally {
@@ -141,6 +141,62 @@ async function nextEvent(client, eventName) {
   }
   throw new Error(`Timed out waiting for ${eventName}`);
 }
+
+test("matched users can play a shared quiz and receive individual scores", async () => {
+  const first = await createSession("Awa");
+  const second = await createSession("Moussa");
+  const firstEvents = await openEvents(first);
+  const secondEvents = await openEvents(second);
+  try {
+    await Promise.all([post(first, "match"), post(second, "match")]);
+    await Promise.all([nextEvent(firstEvents, "matched"), nextEvent(secondEvents, "matched")]);
+
+    const started = await post(first, "quiz/start");
+    assert.equal(started.status, 201);
+    const [firstQuestion, secondQuestion] = await Promise.all([
+      nextEvent(firstEvents, "quiz-question"),
+      nextEvent(secondEvents, "quiz-question"),
+    ]);
+    assert.equal(firstQuestion.total, 5);
+    assert.equal(firstQuestion.prompt.fr, "Quelle est la capitale du Sénégal ?");
+    assert.equal(Object.hasOwn(firstQuestion, "correctIndex"), false);
+    assert.deepEqual(firstQuestion.scores, { mine: 0, opponent: 0 });
+    assert.deepEqual(secondQuestion.scores, { mine: 0, opponent: 0 });
+
+    const invalidAnswer = await post(first, "quiz/answer", { answerIndex: -1 });
+    assert.equal(invalidAnswer.status, 400);
+    const correctAnswer = await post(first, "quiz/answer", { answerIndex: 1 });
+    assert.equal(correctAnswer.status, 200);
+    const duplicateAnswer = await post(first, "quiz/answer", { answerIndex: 1 });
+    assert.equal(duplicateAnswer.status, 409);
+    const partnerAnswer = await post(second, "quiz/answer", { answerIndex: 0 });
+    assert.equal(partnerAnswer.status, 200);
+
+    const [firstResult, secondResult] = await Promise.all([
+      nextEvent(firstEvents, "quiz-result"),
+      nextEvent(secondEvents, "quiz-result"),
+    ]);
+    assert.equal(firstResult.mineCorrect, true);
+    assert.equal(secondResult.mineCorrect, false);
+    assert.deepEqual(firstResult.scores, { mine: 1, opponent: 0 });
+    assert.deepEqual(secondResult.scores, { mine: 0, opponent: 1 });
+    assert.equal(firstResult.correctIndex, 1);
+
+    const [nextFirstQuestion, nextSecondQuestion] = await Promise.all([
+      nextEvent(firstEvents, "quiz-question", 6000),
+      nextEvent(secondEvents, "quiz-question", 6000),
+    ]);
+    assert.equal(nextFirstQuestion.index, 1);
+    assert.equal(nextSecondQuestion.index, 1);
+    assert.deepEqual(nextFirstQuestion.scores, { mine: 1, opponent: 0 });
+
+    const stopped = await post(first, "quiz/stop");
+    assert.equal(stopped.status, 200);
+    await Promise.all([nextEvent(firstEvents, "quiz-ended"), nextEvent(secondEvents, "quiz-ended")]);
+  } finally {
+    await Promise.all([firstEvents.reader.cancel(), secondEvents.reader.cancel()]);
+  }
+});
 
 test("pairs strangers and delivers real-time messages to both participants", async () => {
   const first = await createSession("Awa");

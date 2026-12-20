@@ -2,6 +2,15 @@ const translations = {
   fr: {
     private: "Anonyme par défaut", eyebrow: "LE SÉNÉGAL SE RENCONTRE ICI",
     onlineOne: "visiteur en ligne", onlineMany: "visiteurs en ligne",
+    quizButton: "Quiz", quizTitle: "Quiz Sénégal", quizSubtitle: "5 questions pour tester tes connaissances",
+    quizQuestion: "Question", quizYourScore: "Toi", quizPartnerScore: "L’autre joueur",
+    quizChoose: "Choisis une réponse.", quizSending: "Envoi de ta réponse…",
+    quizWaiting: "Réponse envoyée. En attente de l’autre joueur…", quizCorrect: "Bonne réponse !",
+    quizIncorrect: "Pas tout à fait…", quizRightAnswer: "La bonne réponse :", quizFinished: "Quiz terminé",
+    quizTie: "Égalité !", quizWin: "Bravo, tu as gagné !", quizLoss: "L’autre joueur a gagné cette fois.",
+    quizQuit: "Quitter le quiz", quizReturn: "Retour à la conversation",
+    quizStartError: "Le quiz n’a pas pu démarrer.", quizAnswerError: "Ta réponse n’a pas pu être envoyée.",
+    quizStopError: "Le quiz n’a pas pu être fermé.",
     installApp: "Installer", installTitle: "Installer Kay Ñu Waxtaan",
     installInstructions: "Sur Android, choisis « Installer l’application » ou « Ajouter à l’écran d’accueil » dans le menu du navigateur. Sur iPhone/iPad, dans Safari, touche Partager puis « Sur l’écran d’accueil ».",
     close: "Compris", toastInstallError: "L’installation n’a pas pu démarrer. Utilise le menu de ton navigateur.",
@@ -30,6 +39,15 @@ const translations = {
   wo: {
     private: "Sa turu bind, sa turu telefon", eyebrow: "SÉNÉGAL YÉPP ÑOOY WAxtAAN",
     onlineOne: "nit ci site bi", onlineMany: "nit ñi ci site bi",
+    quizButton: "Quiz", quizTitle: "Quiz Senegaal", quizSubtitle: "5 laaj ngir xam li nga xam",
+    quizQuestion: "Laaj", quizYourScore: "Yaw", quizPartnerScore: "Nit ki",
+    quizChoose: "Tànnal benn tontu.", quizSending: "Yónnee nañu sa tontu…",
+    quizWaiting: "Sa tontu dem na. Nu ngi xaar tontu nit ki…", quizCorrect: "Tontu bi dëgg la!",
+    quizIncorrect: "Déedéet, tontu bi dëggul.", quizRightAnswer: "Tontu bu dëgg bi:",
+    quizFinished: "Quiz bi jeex na", quizTie: "Yéegoo ngeen!", quizWin: "Ndaxal, yaa moom ndam li!",
+    quizLoss: "Nit ki moo am ndam li léegi.", quizQuit: "Taxawal quiz bi",
+    quizReturn: "Delluwaat ci waxtaan bi", quizStartError: "Quiz bi mëneesula tàmbali.",
+    quizAnswerError: "Sa tontu bi mëneesula yónnee.", quizStopError: "Quiz bi mëneesula tëj.",
     installApp: "Yebbi", installTitle: "Yebbi Kay Ñu Waxtaan",
     installInstructions: "Ci Android, tànnal « Installer l’application » walla « Ajouter à l’écran d’accueil » ci menu bi. Ci iPhone/iPad, ci Safari, cuqal Séddale te tànnal « Sur l’écran d’accueil ».",
     close: "Baax na", toastInstallError: "Yebbi bi mëneesula tàmbali. Jëfandikool menu sa navigateur.",
@@ -64,6 +82,8 @@ const startButton = $("#start-button");
 const nicknameInput = $("#nickname");
 const controls = $("#chat-controls");
 const messageForm = $("#message-form");
+const quizPanel = $("#quiz-panel");
+const quizButton = $("#quiz-button");
 const messageInput = $("#message-input");
 const chatFeed = $("#chat-feed");
 const statusIndicator = $("#status-indicator");
@@ -82,6 +102,8 @@ let currentPartner = "";
 let toastTimer;
 let deferredInstallPrompt = null;
 let onlineCount = null;
+let quizActive = false;
+let activeQuizView = null;
 const receivedMessages = new Set();
 
 function t(key) {
@@ -119,16 +141,20 @@ function applyLanguage() {
   }[state] || "statusReady");
   if (onlineCount === null) onlineCountLabel.textContent = t("onlineMany");
   else updateOnlineCount(onlineCount);
+  if (activeQuizView) renderQuiz(activeQuizView.data, activeQuizView.isResult);
 }
 
 function setState(nextState) {
   state = nextState;
   const isActive = state === "waiting" || state === "matched";
-  controls.hidden = state !== "matched";
+  controls.hidden = state !== "matched" || quizActive;
+  startForm.hidden = quizActive;
+  chatFeed.hidden = quizActive;
+  quizPanel.hidden = !quizActive;
   startForm.classList.toggle("active", isActive);
   nicknameInput.disabled = isActive;
   startButton.hidden = state === "matched";
-  messageForm.hidden = state !== "matched";
+  messageForm.hidden = state !== "matched" || quizActive;
   statusIndicator.classList.toggle("is-active", state === "matched");
   statusIndicator.classList.toggle("is-waiting", state === "waiting" || state === "connecting");
   statusText.textContent = t({
@@ -150,6 +176,115 @@ function showToast(message) {
   toast.classList.add("visible");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.remove("visible"), 3200);
+}
+
+function addQuizText(tagName, className, text) {
+  const element = document.createElement(tagName);
+  element.className = className;
+  element.textContent = text;
+  return element;
+}
+
+function renderQuiz(data, isResult) {
+  quizActive = true;
+  activeQuizView = { data, isResult };
+  setState("matched");
+  quizPanel.replaceChildren();
+
+  const header = document.createElement("div");
+  header.className = "quiz-header";
+  const heading = document.createElement("div");
+  heading.append(
+    addQuizText("h2", "quiz-title", t("quizTitle")),
+    addQuizText("p", "quiz-subtitle", t("quizSubtitle")),
+  );
+  header.append(
+    heading,
+    addQuizText("span", "quiz-progress", `${t("quizQuestion")} ${data.index + 1}/${data.total}`),
+  );
+  quizPanel.append(header);
+
+  const scores = document.createElement("div");
+  scores.className = "quiz-scores";
+  scores.append(
+    addQuizText("span", "quiz-score", `${t("quizYourScore")}: ${data.scores.mine}`),
+    addQuizText("span", "quiz-score", `${t("quizPartnerScore")}: ${data.scores.opponent}`),
+  );
+  quizPanel.append(scores);
+  quizPanel.append(addQuizText("p", "quiz-prompt", data.prompt[locale] || data.prompt.fr));
+
+  const options = document.createElement("div");
+  options.className = "quiz-options";
+  const answerButtons = data.options.map((option, index) => {
+    const button = addQuizText("button", "quiz-option", option[locale] || option.fr);
+    button.type = "button";
+    if (isResult && index === data.correctIndex) button.classList.add("is-correct");
+    if (isResult && index === data.selectedAnswer && !data.mineCorrect) button.classList.add("is-incorrect");
+    if (!isResult && index === data.selectedAnswer) button.classList.add("is-selected");
+    button.disabled = isResult || data.hasAnswered;
+    options.append(button);
+    return button;
+  });
+  quizPanel.append(options);
+
+  const status = addQuizText("p", "quiz-status", "");
+  status.setAttribute("role", "status");
+  if (isResult) {
+    status.textContent = data.mineCorrect ? t("quizCorrect") : t("quizIncorrect");
+    quizPanel.append(addQuizText(
+      "p",
+      "quiz-answer",
+      `${t("quizRightAnswer")} ${data.options[data.correctIndex][locale] || data.options[data.correctIndex].fr}`,
+    ));
+    if (data.finished) {
+      const outcome = data.scores.mine === data.scores.opponent
+        ? t("quizTie")
+        : data.scores.mine > data.scores.opponent ? t("quizWin") : t("quizLoss");
+      quizPanel.append(addQuizText("p", "quiz-outcome", `${t("quizFinished")} — ${outcome}`));
+    }
+  } else {
+    status.textContent = data.hasAnswered ? t("quizWaiting") : t("quizChoose");
+    if (!data.hasAnswered) {
+      answerButtons.forEach((button, index) => {
+        button.addEventListener("click", async () => {
+          answerButtons.forEach((answerButton) => { answerButton.disabled = true; });
+          status.textContent = t("quizSending");
+          try {
+            await post("/api/quiz/answer", { answerIndex: index });
+          } catch (error) {
+            if (quizPanel.contains(status)) {
+              answerButtons.forEach((answerButton) => { answerButton.disabled = false; });
+              status.textContent = t("quizChoose");
+            }
+            showToast(error.message === "Failed to fetch" ? t("toastNetwork") : error.message || t("quizAnswerError"));
+          }
+        });
+      });
+    } else if (data.selectedAnswer !== null) {
+      answerButtons[data.selectedAnswer]?.classList.add("is-selected");
+    }
+  }
+  quizPanel.append(status);
+
+  const quitButton = addQuizText("button", "quiz-exit", data.finished ? t("quizReturn") : t("quizQuit"));
+  quitButton.type = "button";
+  quitButton.addEventListener("click", async () => {
+    quitButton.disabled = true;
+    try {
+      await post("/api/quiz/stop");
+    } catch (error) {
+      quitButton.disabled = false;
+      showToast(error.message === "Failed to fetch" ? t("toastNetwork") : error.message || t("quizStopError"));
+    }
+  });
+  quizPanel.append(quitButton);
+}
+
+function closeQuiz() {
+  quizActive = false;
+  activeQuizView = null;
+  quizPanel.replaceChildren();
+  setState(state);
 }
 
 function clearFeed() {
@@ -175,6 +310,9 @@ function addMessage(message) {
 
 function showMatched(data = {}) {
   currentPartner = data.partner || t("anonymous");
+  quizActive = false;
+  activeQuizView = null;
+  quizPanel.replaceChildren();
   setState("matched");
   if (Array.isArray(data.messages) && data.messages.length) {
     clearFeed();
@@ -197,8 +335,12 @@ function openEventStream() {
   eventStream.addEventListener("waiting", () => setState("waiting"));
   eventStream.addEventListener("matched", (event) => showMatched(JSON.parse(event.data)));
   eventStream.addEventListener("message", (event) => addMessage(JSON.parse(event.data)));
+  eventStream.addEventListener("quiz-question", (event) => renderQuiz(JSON.parse(event.data), false));
+  eventStream.addEventListener("quiz-result", (event) => renderQuiz(JSON.parse(event.data), true));
+  eventStream.addEventListener("quiz-ended", closeQuiz);
   eventStream.addEventListener("peer-left", () => {
     clearFeed();
+    closeQuiz();
     currentPartner = "";
     setState("left");
     showToast(t("statusLeft"));
@@ -241,6 +383,17 @@ async function ensureSession() {
   }
   openEventStream();
 }
+
+  quizButton.addEventListener("click", async () => {
+    quizButton.disabled = true;
+    try {
+      await post("/api/quiz/start");
+    } catch (error) {
+      showToast(error.message === "Failed to fetch" ? t("toastNetwork") : error.message || t("quizStartError"));
+    } finally {
+      quizButton.disabled = false;
+    }
+  });
 
 startForm.addEventListener("submit", async (event) => {
   event.preventDefault();

@@ -11,11 +11,59 @@ const MAX_BODY_BYTES = 16 * 1024;
 const MAX_MESSAGE_LENGTH = 1000;
 const MAX_MESSAGES_PER_MINUTE = 30;
 const SESSION_TTL_MS = 60_000;
+const QUIZ_RESULT_DELAY_MS = 4_000;
 const users = new Map();
 const rooms = new Map();
 const waiting = [];
 const reportsByUser = new Map();
 const presenceStreams = new Set();
+const QUIZ_QUESTIONS = [
+  {
+    prompt: { fr: "Quelle est la capitale du Sénégal ?", wo: "Ban dëkk moo di péeyu Senegaal ?" },
+    options: [
+      { fr: "Thiès", wo: "Thiès" },
+      { fr: "Dakar", wo: "Dakar" },
+      { fr: "Kaolack", wo: "Kaolack" },
+      { fr: "Saint-Louis", wo: "Ndar" },
+    ],
+    correctIndex: 1,
+  },
+  {
+    prompt: { fr: "Combien de régions administratives compte le Sénégal ?", wo: "Ñaata région la Senegaal am ?" },
+    options: ["12", "16", "14", "10"].map((value) => ({ fr: value, wo: value })),
+    correctIndex: 2,
+  },
+  {
+    prompt: { fr: "Quelle monnaie utilise-t-on au Sénégal ?", wo: "Lan mooy xaalisu Senegaal ?" },
+    options: [
+      { fr: "Euro", wo: "Euro" },
+      { fr: "Franc CFA", wo: "Franc CFA" },
+      { fr: "Naira", wo: "Naira" },
+      { fr: "Cedi", wo: "Cedi" },
+    ],
+    correctIndex: 1,
+  },
+  {
+    prompt: { fr: "Quelle est la couleur de l’étoile sur le drapeau du Sénégal ?", wo: "Ban melo la biddiw bi ci raaya Senegaal ?" },
+    options: [
+      { fr: "Rouge", wo: "Xonq" },
+      { fr: "Jaune", wo: "Mboq" },
+      { fr: "Bleue", wo: "Bule" },
+      { fr: "Verte", wo: "Wert" },
+    ],
+    correctIndex: 3,
+  },
+  {
+    prompt: { fr: "Quel jour célèbre-t-on l’indépendance du Sénégal ?", wo: "Ban bis lañuy màggalee bopp-sàkkug Senegaal ?" },
+    options: [
+      { fr: "1er janvier", wo: "1er Saŋwiyee" },
+      { fr: "4 avril", wo: "4 Awril" },
+      { fr: "1er mai", wo: "1er Mee" },
+      { fr: "15 août", wo: "15 Ut" },
+    ],
+    correctIndex: 1,
+  },
+];
 const MIME_TYPES = {
   ".css": "text/css; charset=utf-8",
   ".html": "text/html; charset=utf-8",
@@ -46,6 +94,75 @@ function broadcastPresence() {
   for (const stream of presenceStreams) {
     if (!stream.destroyed) stream.write(frame);
   }
+}
+
+function getQuizScores(room, token) {
+  const partnerToken = room.members.find((member) => member !== token);
+  return {
+    mine: room.quiz.scores.get(token),
+    opponent: room.quiz.scores.get(partnerToken),
+  };
+}
+
+function emitQuizQuestion(room, token) {
+  const quiz = room.quiz;
+  const question = QUIZ_QUESTIONS[quiz.index];
+  emit(users.get(token), "quiz-question", {
+    index: quiz.index,
+    total: QUIZ_QUESTIONS.length,
+    prompt: question.prompt,
+    options: question.options,
+    scores: getQuizScores(room, token),
+    hasAnswered: quiz.answers.has(token),
+    selectedAnswer: quiz.answers.get(token) ?? null,
+  });
+}
+
+function emitQuizResult(room, token) {
+  const quiz = room.quiz;
+  const question = QUIZ_QUESTIONS[quiz.index];
+  emit(users.get(token), "quiz-result", {
+    index: quiz.index,
+    total: QUIZ_QUESTIONS.length,
+    prompt: question.prompt,
+    options: question.options,
+    correctIndex: question.correctIndex,
+    mineCorrect: quiz.answers.get(token) === question.correctIndex,
+    selectedAnswer: quiz.answers.get(token),
+    scores: getQuizScores(room, token),
+    finished: quiz.finished,
+  });
+}
+
+function finishQuizQuestion(room) {
+  const quiz = room.quiz;
+  const question = QUIZ_QUESTIONS[quiz.index];
+  for (const token of room.members) {
+    if (quiz.answers.get(token) === question.correctIndex) {
+      quiz.scores.set(token, quiz.scores.get(token) + 1);
+    }
+  }
+  quiz.hasResult = true;
+  quiz.finished = quiz.index === QUIZ_QUESTIONS.length - 1;
+  for (const token of room.members) emitQuizResult(room, token);
+  if (quiz.finished) return;
+
+  quiz.advanceTimer = setTimeout(() => {
+    if (rooms.get(room.id) !== room || room.quiz !== quiz || !quiz.hasResult) return;
+    quiz.index += 1;
+    quiz.answers.clear();
+    quiz.hasResult = false;
+    quiz.advanceTimer = null;
+    for (const token of room.members) emitQuizQuestion(room, token);
+  }, QUIZ_RESULT_DELAY_MS);
+  quiz.advanceTimer.unref?.();
+}
+
+function stopQuiz(room) {
+  if (!room?.quiz) return;
+  clearTimeout(room.quiz.advanceTimer);
+  room.quiz = null;
+  for (const token of room.members) emit(users.get(token), "quiz-ended");
 }
 
 async function readJson(req) {
@@ -100,6 +217,7 @@ function leaveRoom(user, notify = true) {
   const room = rooms.get(user.roomId);
   user.roomId = null;
   if (!room) return null;
+  clearTimeout(room.quiz?.advanceTimer);
   const partnerToken = room.members.find((token) => token !== user.token);
   rooms.delete(room.id);
   if (partnerToken) {
@@ -126,7 +244,7 @@ function matchUser(user) {
     const candidate = users.get(candidateToken);
     if (!candidate || candidate.roomId || !canMatch(user, candidate)) continue;
 
-    const room = { id: randomUUID(), members: [candidate.token, user.token], messages: [] };
+    const room = { id: randomUUID(), members: [candidate.token, user.token], messages: [], quiz: null };
     rooms.set(room.id, room);
     candidate.roomId = room.id;
     user.roomId = room.id;
@@ -250,6 +368,10 @@ async function handleApi(req, res, url) {
         partner: partner?.nickname || "Une personne anonyme",
         messages: room?.messages || [],
       });
+      if (room?.quiz) {
+        if (room.quiz.hasResult) emitQuizResult(room, user.token);
+        else emitQuizQuestion(room, user.token);
+      }
     } else if (waiting.includes(user.token)) {
       emit(user, "waiting");
     }
@@ -284,6 +406,56 @@ async function handleApi(req, res, url) {
     removeFromWaiting(user.token);
     leaveRoom(user);
     emit(user, "idle");
+    sendJson(res, 200, { ok: true });
+    return;
+  }
+
+  if (url.pathname === "/api/quiz/start") {
+    const room = rooms.get(user.roomId);
+    if (!room) {
+      sendJson(res, 400, { error: "Tu dois être en conversation pour lancer un quiz." });
+      return;
+    }
+    if (room.quiz) {
+      sendJson(res, 409, { error: "Un quiz est déjà en cours." });
+      return;
+    }
+    room.quiz = {
+      index: 0,
+      answers: new Map(),
+      scores: new Map(room.members.map((token) => [token, 0])),
+      hasResult: false,
+      finished: false,
+      advanceTimer: null,
+    };
+    for (const token of room.members) emitQuizQuestion(room, token);
+    sendJson(res, 201, { ok: true });
+    return;
+  }
+
+  if (url.pathname === "/api/quiz/answer") {
+    const room = rooms.get(user.roomId);
+    const quiz = room?.quiz;
+    const answerIndex = body.answerIndex;
+    const question = quiz && QUIZ_QUESTIONS[quiz.index];
+    if (!quiz || quiz.hasResult || !Number.isInteger(answerIndex)
+      || answerIndex < 0 || answerIndex >= question.options.length) {
+      sendJson(res, 400, { error: "Choisis une réponse valide pour le quiz en cours." });
+      return;
+    }
+    if (quiz.answers.has(user.token)) {
+      sendJson(res, 409, { error: "Tu as déjà répondu à cette question." });
+      return;
+    }
+    quiz.answers.set(user.token, answerIndex);
+    if (room.members.every((token) => quiz.answers.has(token))) finishQuizQuestion(room);
+    sendJson(res, 200, { ok: true });
+    return;
+  }
+
+  if (url.pathname === "/api/quiz/stop") {
+    const room = rooms.get(user.roomId);
+    if (room?.quiz) stopQuiz(room);
     sendJson(res, 200, { ok: true });
     return;
   }
