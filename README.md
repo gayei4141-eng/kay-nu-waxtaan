@@ -16,7 +16,7 @@ Deux sessions de navigateur (ou deux téléphones) peuvent se retrouver en ouvra
 
 ## Publier sur Render
 
-Le dépôt contient `render.yaml` pour configurer le serveur. Après avoir importé ce dépôt dans Render, crée un **Blueprint** : Render reconnaîtra cette configuration, installera le projet et démarrera le serveur. L’adresse HTTPS fournie par Render sera accessible aux visiteurs, et le forfait gratuit peut mettre le service en veille après une période d’inactivité.
+Le dépôt contient `render.yaml` pour configurer le serveur. [Déployer gratuitement sur Render](https://render.com/deploy?repo=https://github.com/gayei4141-eng/kay-nu-waxtaan), connecte-toi ou crée un compte Render, puis confirme la création du **Blueprint**. Render installera le projet et démarrera le serveur. Une fois le déploiement terminé, l’adresse HTTPS fournie par Render sera accessible aux visiteurs. Le forfait gratuit peut mettre le service en veille après une période d’inactivité.
 
 ## Fonctionnalités et données
 
