@@ -35,18 +35,18 @@ test("publishes search metadata and discovery files for the official Senegalese 
   assert.match(html, /<html lang="fr-SN">/);
   assert.match(html, /<title>Kay Ñu Waxtaan/);
   assert.match(html, /<meta name="description" content="Kay Ñu Waxtaan est le site officiel/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/kay-nu-waxtaan\.onrender\.com\/">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/kay-nu-waxtaan-rms6\.onrender\.com\/">/);
   assert.match(html, /<meta property="og:locale" content="fr_SN">/);
   assert.match(html, /"@type": "WebApplication"/);
 
   const robotsResponse = await fetch(`${baseUrl}/robots.txt`);
   assert.equal(robotsResponse.status, 200);
-  assert.match(await robotsResponse.text(), /Sitemap: https:\/\/kay-nu-waxtaan\.onrender\.com\/sitemap\.xml/);
+  assert.match(await robotsResponse.text(), /Sitemap: https:\/\/kay-nu-waxtaan-rms6\.onrender\.com\/sitemap\.xml/);
 
   const sitemapResponse = await fetch(`${baseUrl}/sitemap.xml`);
   assert.equal(sitemapResponse.status, 200);
   assert.match(sitemapResponse.headers.get("content-type"), /application\/xml/);
-  assert.match(await sitemapResponse.text(), /<loc>https:\/\/kay-nu-waxtaan\.onrender\.com\/<\/loc>/);
+  assert.match(await sitemapResponse.text(), /<loc>https:\/\/kay-nu-waxtaan-rms6\.onrender\.com\/<\/loc>/);
 });
 
 async function createSession(nickname = "") {
