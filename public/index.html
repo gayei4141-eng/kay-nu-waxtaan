@@ -165,7 +165,12 @@
       <div id="toast" class="toast" role="status" aria-live="polite"></div>
     </main>
 
-    <footer class="footer"><span data-i18n="footer">Fait avec</span> <span class="footer-heart">♥</span> <span data-i18n="footerBy">au Sénégal, pour le Sénégal.</span><span class="footer-separator">·</span><span data-i18n="footerFree">Toujours gratuit.</span></footer>
+    <footer class="footer">
+      <span data-i18n="footer">Fait avec</span> <span class="footer-heart">♥</span> <span data-i18n="footerBy">au Sénégal, pour le Sénégal.</span><span class="footer-separator">·</span><span data-i18n="footerFree">Toujours gratuit.</span>
+      <span class="footer-separator footer-actions-separator">·</span>
+      <button id="support-open" class="footer-action" type="button" data-i18n="supportButton">Soutenir par Wave</button>
+      <button id="feedback-open" class="footer-action" type="button" data-i18n="feedbackButton">Proposer une amélioration</button>
+    </footer>
 
     <dialog id="report-dialog" class="report-dialog">
       <form id="report-form" method="dialog">
@@ -187,6 +192,30 @@
         <h2 data-i18n="installTitle">Installer Kay Ñu Waxtaan</h2>
         <p data-i18n="installInstructions">Sur Android, choisis « Installer l’application » ou « Ajouter à l’écran d’accueil » dans le menu du navigateur. Sur iPhone/iPad, dans Safari, touche Partager puis « Sur l’écran d’accueil ».</p>
         <button class="start-button submit-report" type="submit"><span data-i18n="close">Compris</span></button>
+      </form>
+    </dialog>
+    <dialog id="support-dialog" class="report-dialog">
+      <form method="dialog">
+        <button class="close-dialog" type="submit" aria-label="Fermer">×</button>
+        <span class="dialog-icon support-dialog-icon" aria-hidden="true">♥</span>
+        <h2 data-i18n="supportTitle">Soutenir Kay Ñu Waxtaan</h2>
+        <p data-i18n="supportCopy">Merci de soutenir le projet. Le versement se fait directement dans l’application Wave.</p>
+        <label class="wave-number-label" for="wave-number" data-i18n="waveNumberLabel">Numéro Wave</label>
+        <input id="wave-number" class="wave-number" type="text" value="+221 76 929 84 55" readonly>
+        <p class="dialog-note" data-i18n="waveSafety">Dans Wave, saisis ce numéro et vérifie le nom du bénéficiaire avant de confirmer.</p>
+        <button id="copy-wave-number" class="start-button submit-report" type="button"><span data-i18n="waveCopyButton">Copier le numéro</span></button>
+      </form>
+    </dialog>
+    <dialog id="feedback-dialog" class="report-dialog">
+      <form id="feedback-form">
+        <button id="close-feedback" class="close-dialog" type="button" aria-label="Fermer">×</button>
+        <span class="dialog-icon feedback-dialog-icon" aria-hidden="true">✎</span>
+        <h2 data-i18n="feedbackTitle">Que devrait-on améliorer ?</h2>
+        <p data-i18n="feedbackCopy">Partage une idée pour rendre le site meilleur. Ta suggestion est envoyée anonymement.</p>
+        <label class="feedback-label" for="feedback-message" data-i18n="feedbackLabel">Ta suggestion</label>
+        <textarea id="feedback-message" name="message" maxlength="1000" minlength="10" rows="5" required data-i18n-placeholder="feedbackPlaceholder" placeholder="Écris ton idée ici…"></textarea>
+        <p class="dialog-note" data-i18n="feedbackPrivacy">N’ajoute pas ton nom, ton numéro ou d’autres informations personnelles.</p>
+        <button id="submit-feedback" class="start-button submit-report" type="submit"><span data-i18n="feedbackSubmit">Envoyer la suggestion</span></button>
       </form>
     </dialog>
   </body>

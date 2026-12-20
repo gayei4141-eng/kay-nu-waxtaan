@@ -7,11 +7,14 @@ const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "0.0.0.0";
 const PUBLIC_DIR = path.join(__dirname, "public");
 const REPORTS_FILE = path.join(__dirname, "data", "reports.jsonl");
+const SUGGESTIONS_FILE = process.env.SUGGESTIONS_FILE || path.join(__dirname, "data", "suggestions.jsonl");
 const MAX_BODY_BYTES = 16 * 1024;
 const MAX_MESSAGE_LENGTH = 1000;
+const MAX_FEEDBACK_LENGTH = 1000;
 const MAX_MESSAGES_PER_MINUTE = 30;
 const SESSION_TTL_MS = 60_000;
 const QUIZ_RESULT_DELAY_MS = 4_000;
+const MAX_FEEDBACK_PER_HOUR = 100;
 const QUIZ_CATEGORIES = {
   senegal: [
     {
@@ -274,6 +277,7 @@ const rooms = new Map();
 const waiting = [];
 const reportsByUser = new Map();
 const presenceStreams = new Set();
+const feedbackSubmissions = [];
 const MIME_TYPES = {
   ".css": "text/css; charset=utf-8",
   ".html": "text/html; charset=utf-8",
@@ -534,6 +538,30 @@ async function handleApi(req, res, url) {
 
   if (req.method === "GET" && url.pathname === "/api/health") {
     sendJson(res, 200, { ok: true });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/feedback") {
+    const body = await readJson(req);
+    const message = typeof body.message === "string" ? body.message.trim() : "";
+    if (message.length < 10 || message.length > MAX_FEEDBACK_LENGTH) {
+      sendJson(res, 400, { error: "Écris une suggestion de 10 à 1 000 caractères." });
+      return;
+    }
+
+    const now = Date.now();
+    while (feedbackSubmissions.length && now - feedbackSubmissions[0] >= 60 * 60_000) {
+      feedbackSubmissions.shift();
+    }
+    if (feedbackSubmissions.length >= MAX_FEEDBACK_PER_HOUR) {
+      sendJson(res, 429, { error: "Trop de suggestions ont été envoyées. Réessaie plus tard." });
+      return;
+    }
+    feedbackSubmissions.push(now);
+    const suggestion = { message, createdAt: new Date(now).toISOString() };
+    await mkdir(path.dirname(SUGGESTIONS_FILE), { recursive: true });
+    await appendFile(SUGGESTIONS_FILE, `${JSON.stringify(suggestion)}\n`, { mode: 0o600 });
+    sendJson(res, 201, { ok: true });
     return;
   }
 

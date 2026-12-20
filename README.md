@@ -27,8 +27,10 @@ Le site est une application web installable (PWA). Sur Android, utilise le bouto
 - Mise en relation aléatoire, changement de personne, blocage et signalement.
 - Quiz en direct à deux, avec cinq thèmes : Sénégal, géographie, wolof, football et musique/culture.
 - Compteur en direct des visiteurs connectés (chaque onglet actif compte séparément).
+- Soutien direct par Wave et formulaire anonyme pour proposer des améliorations.
 - Messages privés en direct, pseudo facultatif, et interface en français ou en wolof.
 - Les messages et les sessions sont conservés en mémoire et ne survivent pas au redémarrage du serveur. Une session hors ligne expire après une minute. Les signalements sont enregistrés dans `data/reports.jsonl` afin qu’un responsable du service puisse les examiner; ils contiennent des identifiants de session aléatoires, un motif et l’heure, mais pas de contenu de discussion ni de coordonnées personnelles.
-- Le stockage du forfait gratuit Render étant éphémère, les signalements locaux peuvent disparaître lors d’un redémarrage ou d’un nouveau déploiement. Le serveur limite la fréquence des messages et signalements. Il ne fournit pas encore d’authentification opérateur pour consulter les signalements, ni de stockage durable des conversations.
+- Les suggestions anonymes sont enregistrées dans `data/suggestions.jsonl` avec leur texte et leur date, sans nom, adresse email, téléphone ni adresse IP.
+- Le stockage du forfait gratuit Render étant éphémère, les signalements et suggestions locaux peuvent disparaître lors d’un redémarrage ou d’un nouveau déploiement. Le serveur limite la fréquence des messages et signalements. Il ne fournit pas encore d’authentification opérateur pour consulter les signalements ou suggestions, ni de stockage durable des conversations.
 
 Le dossier `data/` peut contenir des signalements privés : protège l’accès au serveur et à son système de fichiers en production.

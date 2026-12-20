@@ -1,15 +1,17 @@
 const { after, before, test } = require("node:test");
 const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
+const { readFile, unlink } = require("node:fs/promises");
 const path = require("node:path");
 
 const port = 30_000 + Math.floor(Math.random() * 20_000);
 const baseUrl = `http://127.0.0.1:${port}`;
+const suggestionsFile = path.join(__dirname, `suggestions-${port}.jsonl`);
 let server;
 
 before(async () => {
   server = spawn(process.execPath, [path.join(__dirname, "..", "server.js")], {
-    env: { ...process.env, HOST: "127.0.0.1", PORT: String(port) },
+    env: { ...process.env, HOST: "127.0.0.1", PORT: String(port), SUGGESTIONS_FILE: suggestionsFile },
     stdio: "ignore",
   });
   const deadline = Date.now() + 5000;
@@ -23,8 +25,13 @@ before(async () => {
   throw new Error("Chat server did not start");
 });
 
-after(() => {
+after(async () => {
   server?.kill("SIGTERM");
+  try {
+    await unlink(suggestionsFile);
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
 });
 
 test("publishes search metadata and discovery files for the official Senegalese site", async () => {
@@ -38,6 +45,9 @@ test("publishes search metadata and discovery files for the official Senegalese 
   assert.match(html, /<link rel="canonical" href="https:\/\/kay-nu-waxtaan-rms6\.onrender\.com\/">/);
   assert.match(html, /<meta property="og:locale" content="fr_SN">/);
   assert.match(html, /"@type": "WebApplication"/);
+  assert.match(html, /id="support-open"/);
+  assert.match(html, /value="\+221 76 929 84 55"/);
+  assert.match(html, /id="feedback-form"/);
 
   const robotsResponse = await fetch(`${baseUrl}/robots.txt`);
   assert.equal(robotsResponse.status, 200);
@@ -47,6 +57,28 @@ test("publishes search metadata and discovery files for the official Senegalese 
   assert.equal(sitemapResponse.status, 200);
   assert.match(sitemapResponse.headers.get("content-type"), /application\/xml/);
   assert.match(await sitemapResponse.text(), /<loc>https:\/\/kay-nu-waxtaan-rms6\.onrender\.com\/<\/loc>/);
+});
+
+test("stores anonymous improvement suggestions and rejects too-short feedback", async () => {
+  const invalid = await fetch(`${baseUrl}/api/feedback`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message: "Trop bref" }),
+  });
+  assert.equal(invalid.status, 400);
+
+  const response = await fetch(`${baseUrl}/api/feedback`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message: "Ajoutez davantage de quiz sur la culture wolof." }),
+  });
+  assert.equal(response.status, 201);
+  assert.deepEqual(await response.json(), { ok: true });
+
+  const [entry] = (await readFile(suggestionsFile, "utf8")).trim().split("\n").map(JSON.parse);
+  assert.equal(entry.message, "Ajoutez davantage de quiz sur la culture wolof.");
+  assert.ok(entry.createdAt);
+  assert.deepEqual(Object.keys(entry).sort(), ["createdAt", "message"]);
 });
 
 test("broadcasts the number of visitors with an active presence connection", async () => {

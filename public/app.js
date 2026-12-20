@@ -13,6 +13,16 @@ const translations = {
     quizQuit: "Quitter le quiz", quizReturn: "Retour à la conversation",
     quizStartError: "Le quiz n’a pas pu démarrer.", quizAnswerError: "Ta réponse n’a pas pu être envoyée.",
     quizStopError: "Le quiz n’a pas pu être fermé.",
+    supportButton: "Soutenir par Wave", supportTitle: "Soutenir Kay Ñu Waxtaan",
+    supportCopy: "Merci de soutenir le projet. Le versement se fait directement dans l’application Wave.",
+    waveNumberLabel: "Numéro Wave", waveSafety: "Dans Wave, saisis ce numéro et vérifie le nom du bénéficiaire avant de confirmer.",
+    waveCopyButton: "Copier le numéro", waveCopied: "Numéro Wave copié.", waveManualCopy: "Sélectionne le numéro pour le copier.",
+    feedbackButton: "Proposer une amélioration", feedbackTitle: "Que devrait-on améliorer ?",
+    feedbackCopy: "Partage une idée pour rendre le site meilleur. Ta suggestion est envoyée anonymement.",
+    feedbackLabel: "Ta suggestion", feedbackPlaceholder: "Écris ton idée ici…",
+    feedbackPrivacy: "N’ajoute pas ton nom, ton numéro ou d’autres informations personnelles.",
+    feedbackSubmit: "Envoyer la suggestion", feedbackSuccess: "Merci ! Ta suggestion anonyme a bien été envoyée.",
+    feedbackError: "La suggestion n’a pas pu être envoyée. Réessaie dans un instant.",
     installApp: "Installer", installTitle: "Installer Kay Ñu Waxtaan",
     installInstructions: "Sur Android, choisis « Installer l’application » ou « Ajouter à l’écran d’accueil » dans le menu du navigateur. Sur iPhone/iPad, dans Safari, touche Partager puis « Sur l’écran d’accueil ».",
     close: "Compris", toastInstallError: "L’installation n’a pas pu démarrer. Utilise le menu de ton navigateur.",
@@ -52,6 +62,16 @@ const translations = {
     quizLoss: "Nit ki moo am ndam li léegi.", quizQuit: "Taxawal quiz bi",
     quizReturn: "Delluwaat ci waxtaan bi", quizStartError: "Quiz bi mëneesula tàmbali.",
     quizAnswerError: "Sa tontu bi mëneesula yónnee.", quizStopError: "Quiz bi mëneesula tëj.",
+    supportButton: "Ndimbal ak Wave", supportTitle: "Ndimbal Kay Ñu Waxtaan",
+    supportCopy: "Jërëjëf ci sa ndimbal. Yónnee xaalis bi ci app Wave.",
+    waveNumberLabel: "Nimero Wave", waveSafety: "Ci Wave, bindal nimero bii te seetal turu ki ngay yónnee xaalis.",
+    waveCopyButton: "Tëye nimero bi", waveCopied: "Nimero Wave bi tëye nañu.", waveManualCopy: "Tànnal nimero bi ngir nga kopiye ko.",
+    feedbackButton: "Wax nu luñu wara soppi", feedbackTitle: "Lan lañu wara gënal ?",
+    feedbackCopy: "Yónneel xalaat bu gënal site bi. Sa xalaat dina dem ci lu nëbbu tur.",
+    feedbackLabel: "Sa xalaat", feedbackPlaceholder: "Bindal sa xalaat fii…",
+    feedbackPrivacy: "Bul bindal sa tur, nimero telefon walla xibaaru bopp.",
+    feedbackSubmit: "Yónnee xalaat bi", feedbackSuccess: "Jërëjëf ! Sa xalaat dem na ci lu nëbbu tur.",
+    feedbackError: "Xalaat bi mëneesula yónnee. Jéemaat ci kanam.",
     installApp: "Yebbi", installTitle: "Yebbi Kay Ñu Waxtaan",
     installInstructions: "Ci Android, tànnal « Installer l’application » walla « Ajouter à l’écran d’accueil » ci menu bi. Ci iPhone/iPad, ci Safari, cuqal Séddale te tànnal « Sur l’écran d’accueil ».",
     close: "Baax na", toastInstallError: "Yebbi bi mëneesula tàmbali. Jëfandikool menu sa navigateur.",
@@ -124,6 +144,11 @@ const toast = $("#toast");
 const reportDialog = $("#report-dialog");
 const installButton = $("#install-button");
 const installDialog = $("#install-dialog");
+const supportDialog = $("#support-dialog");
+const feedbackDialog = $("#feedback-dialog");
+const feedbackForm = $("#feedback-form");
+const feedbackMessage = $("#feedback-message");
+const waveNumber = $("#wave-number");
 const onlineCountNumber = $("#online-count-number");
 const onlineCountLabel = $("#online-count-label");
 let locale = localStorage.getItem("kay-language") === "wo" ? "wo" : "fr";
@@ -607,6 +632,51 @@ installButton.addEventListener("click", async () => {
     if (choice.outcome === "accepted") installButton.hidden = true;
   } catch {
     showToast(t("toastInstallError"));
+  }
+});
+
+$("#support-open").addEventListener("click", () => supportDialog.showModal());
+$("#feedback-open").addEventListener("click", () => feedbackDialog.showModal());
+$("#close-feedback").addEventListener("click", () => feedbackDialog.close());
+feedbackDialog.addEventListener("click", (event) => {
+  if (event.target === feedbackDialog) feedbackDialog.close();
+});
+
+$("#copy-wave-number").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText("+221769298455");
+    showToast(t("waveCopied"));
+  } catch {
+    waveNumber.focus();
+    waveNumber.select();
+    showToast(t("waveManualCopy"));
+  }
+});
+
+feedbackForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const message = feedbackMessage.value.trim();
+  if (message.length < 10 || message.length > 1000) {
+    showToast(t("feedbackError"));
+    return;
+  }
+  const submitButton = $("#submit-feedback");
+  submitButton.disabled = true;
+  try {
+    const response = await fetch("/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || t("feedbackError"));
+    feedbackDialog.close();
+    feedbackForm.reset();
+    showToast(t("feedbackSuccess"));
+  } catch (error) {
+    showToast(error.message === "Failed to fetch" ? t("toastNetwork") : error.message || t("feedbackError"));
+  } finally {
+    submitButton.disabled = false;
   }
 });
 

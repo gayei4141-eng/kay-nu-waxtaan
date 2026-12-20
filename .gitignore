@@ -1,2 +1,4 @@
 data/reports.jsonl
+data/suggestions.jsonl
+test/suggestions-*.jsonl
 node_modules/
