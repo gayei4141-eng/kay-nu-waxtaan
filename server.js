@@ -1,0 +1,358 @@
+const http = require("node:http");
+const { randomUUID } = require("node:crypto");
+const { appendFile, mkdir, readFile, stat } = require("node:fs/promises");
+const path = require("node:path");
+
+const PORT = Number(process.env.PORT || 3000);
+const HOST = process.env.HOST || "0.0.0.0";
+const PUBLIC_DIR = path.join(__dirname, "public");
+const REPORTS_FILE = path.join(__dirname, "data", "reports.jsonl");
+const MAX_BODY_BYTES = 16 * 1024;
+const MAX_MESSAGE_LENGTH = 1000;
+const MAX_MESSAGES_PER_MINUTE = 30;
+const SESSION_TTL_MS = 60_000;
+const users = new Map();
+const rooms = new Map();
+const waiting = [];
+const reportsByUser = new Map();
+const MIME_TYPES = {
+  ".css": "text/css; charset=utf-8",
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".webmanifest": "application/manifest+json; charset=utf-8",
+  ".svg": "image/svg+xml",
+};
+
+function sendJson(res, status, value) {
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+  });
+  res.end(JSON.stringify(value));
+}
+
+function emit(user, event, data = {}) {
+  if (!user.stream || user.stream.destroyed) return;
+  user.stream.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+}
+
+async function readJson(req) {
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) {
+      const error = new Error("Request body is too large");
+      error.status = 413;
+      throw error;
+    }
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    const error = new Error("Invalid JSON");
+    error.status = 400;
+    throw error;
+  }
+}
+
+function getUser(req, res, body) {
+  const token = req.headers["x-session-token"] || body?.token;
+  const user = typeof token === "string" ? users.get(token) : null;
+  if (!user) sendJson(res, 401, { error: "Session introuvable. Recommence la recherche." });
+  return user;
+}
+
+function removeFromWaiting(token) {
+  for (let index = waiting.length - 1; index >= 0; index -= 1) {
+    if (waiting[index] === token) waiting.splice(index, 1);
+  }
+}
+
+function scheduleUserExpiry(user) {
+  clearTimeout(user.expiryTimer);
+  user.expiryTimer = setTimeout(() => {
+    if (user.stream) return;
+    removeFromWaiting(user.token);
+    leaveRoom(user);
+    users.delete(user.token);
+    reportsByUser.delete(user.token);
+    for (const otherUser of users.values()) otherUser.blocked.delete(user.token);
+  }, SESSION_TTL_MS);
+  user.expiryTimer.unref?.();
+}
+
+function leaveRoom(user, notify = true) {
+  if (!user.roomId) return null;
+  const room = rooms.get(user.roomId);
+  user.roomId = null;
+  if (!room) return null;
+  const partnerToken = room.members.find((token) => token !== user.token);
+  rooms.delete(room.id);
+  if (partnerToken) {
+    const partner = users.get(partnerToken);
+    if (partner) {
+      partner.roomId = null;
+      if (notify) emit(partner, "peer-left");
+    }
+  }
+  return partnerToken || null;
+}
+
+function canMatch(first, second) {
+  return first && second && first.token !== second.token
+    && !first.blocked.has(second.token) && !second.blocked.has(first.token);
+}
+
+function matchUser(user) {
+  if (user.roomId || waiting.includes(user.token)) return;
+  removeFromWaiting(user.token);
+
+  while (waiting.length) {
+    const candidateToken = waiting.shift();
+    const candidate = users.get(candidateToken);
+    if (!candidate || candidate.roomId || !canMatch(user, candidate)) continue;
+
+    const room = { id: randomUUID(), members: [candidate.token, user.token], messages: [] };
+    rooms.set(room.id, room);
+    candidate.roomId = room.id;
+    user.roomId = room.id;
+    emit(candidate, "matched", { partner: user.nickname || "Une personne anonyme", messages: [] });
+    emit(user, "matched", { partner: candidate.nickname || "Une personne anonyme", messages: [] });
+    return;
+  }
+
+  waiting.push(user.token);
+  emit(user, "waiting");
+}
+
+function disconnectAndMatch(user) {
+  removeFromWaiting(user.token);
+  leaveRoom(user);
+  matchUser(user);
+}
+
+function rateLimitMessage(user) {
+  const now = Date.now();
+  user.messageTimes = user.messageTimes.filter((timestamp) => now - timestamp < 60_000);
+  if (user.messageTimes.length >= MAX_MESSAGES_PER_MINUTE) return false;
+  user.messageTimes.push(now);
+  return true;
+}
+
+async function serveStatic(pathname, res) {
+  const requestedPath = pathname === "/" ? "/index.html" : pathname;
+  const filePath = path.resolve(PUBLIC_DIR, `.${requestedPath}`);
+  if (!filePath.startsWith(`${PUBLIC_DIR}${path.sep}`)) {
+    sendJson(res, 404, { error: "Page introuvable" });
+    return;
+  }
+  try {
+    const [content, fileStat] = await Promise.all([readFile(filePath), stat(filePath)]);
+    if (!fileStat.isFile()) throw new Error("Not a file");
+    res.writeHead(200, {
+      "Content-Type": MIME_TYPES[path.extname(filePath)] || "application/octet-stream",
+      "Cache-Control": "no-cache",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
+      "Content-Security-Policy": "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'",
+    });
+    res.end(content);
+  } catch {
+    sendJson(res, 404, { error: "Page introuvable" });
+  }
+}
+
+async function handleApi(req, res, url) {
+  if (req.method === "GET" && url.pathname === "/api/health") {
+    sendJson(res, 200, { ok: true });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/session") {
+    const body = await readJson(req);
+    const nickname = typeof body.nickname === "string" ? body.nickname.trim().slice(0, 24) : "";
+    const token = randomUUID();
+    const user = {
+      token,
+      nickname,
+      language: body.language === "wo" ? "wo" : "fr",
+      blocked: new Set(),
+      roomId: null,
+      stream: null,
+      expiryTimer: null,
+      messageTimes: [],
+    };
+    users.set(token, user);
+    scheduleUserExpiry(user);
+    sendJson(res, 201, { token });
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/events") {
+    const token = url.searchParams.get("token");
+    const user = users.get(token);
+    if (!user) {
+      sendJson(res, 401, { error: "Session introuvable" });
+      return;
+    }
+    if (user.stream) user.stream.end();
+    clearTimeout(user.expiryTimer);
+    user.expiryTimer = null;
+    res.writeHead(200, {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+      "X-Accel-Buffering": "no",
+      "X-Content-Type-Options": "nosniff",
+    });
+    user.stream = res;
+    res.write("retry: 2000\n\n");
+    if (user.roomId) {
+      const room = rooms.get(user.roomId);
+      const partner = users.get(room?.members.find((member) => member !== user.token));
+      emit(user, "matched", {
+        partner: partner?.nickname || "Une personne anonyme",
+        messages: room?.messages || [],
+      });
+    } else if (waiting.includes(user.token)) {
+      emit(user, "waiting");
+    }
+    const heartbeat = setInterval(() => {
+      if (!res.destroyed) res.write(": keep-alive\n\n");
+    }, 25_000);
+    res.on("close", () => {
+      clearInterval(heartbeat);
+      if (user.stream === res) {
+        user.stream = null;
+        scheduleUserExpiry(user);
+      }
+    });
+    return;
+  }
+
+  if (req.method !== "POST") {
+    sendJson(res, 405, { error: "Méthode non autorisée" });
+    return;
+  }
+  const body = await readJson(req);
+  const user = getUser(req, res, body);
+  if (!user) return;
+
+  if (url.pathname === "/api/match") {
+    disconnectAndMatch(user);
+    sendJson(res, 200, { ok: true });
+    return;
+  }
+
+  if (url.pathname === "/api/leave") {
+    removeFromWaiting(user.token);
+    leaveRoom(user);
+    emit(user, "idle");
+    sendJson(res, 200, { ok: true });
+    return;
+  }
+
+  if (url.pathname === "/api/message") {
+    const text = typeof body.text === "string" ? body.text.trim() : "";
+    const room = rooms.get(user.roomId);
+    if (!room || !text || text.length > MAX_MESSAGE_LENGTH) {
+      sendJson(res, 400, { error: "Message invalide ou conversation terminée" });
+      return;
+    }
+    if (!rateLimitMessage(user)) {
+      sendJson(res, 429, { error: "Tu envoies des messages trop rapidement. Réessaie dans un instant." });
+      return;
+    }
+    const message = { id: randomUUID(), text, timestamp: Date.now(), sender: user.token };
+    room.messages.push(message);
+    if (room.messages.length > 100) room.messages.shift();
+    for (const token of room.members) {
+      const recipient = users.get(token);
+      if (recipient) emit(recipient, "message", { ...message, mine: token === user.token });
+    }
+    sendJson(res, 201, { ok: true, message });
+    return;
+  }
+
+  if (url.pathname === "/api/block") {
+    const partnerToken = leaveRoom(user);
+    if (partnerToken) {
+      user.blocked.add(partnerToken);
+      users.get(partnerToken)?.blocked.add(user.token);
+    }
+    matchUser(user);
+    sendJson(res, 200, { ok: true });
+    return;
+  }
+
+  if (url.pathname === "/api/report") {
+    const partnerToken = user.roomId
+      ? rooms.get(user.roomId)?.members.find((token) => token !== user.token)
+      : null;
+    const category = ["harassment", "hate", "spam", "other"].includes(body.category)
+      ? body.category
+      : null;
+    if (!partnerToken || !category) {
+      sendJson(res, 400, { error: "Choisis une conversation et un motif valide." });
+      return;
+    }
+    const recentReports = reportsByUser.get(user.token) || [];
+    const recent = recentReports.filter((timestamp) => Date.now() - timestamp < 60 * 60_000);
+    if (recent.length >= 5) {
+      sendJson(res, 429, { error: "Limite de signalements atteinte. Réessaie plus tard." });
+      return;
+    }
+    recent.push(Date.now());
+    reportsByUser.set(user.token, recent);
+    const report = {
+      id: randomUUID(),
+      reporter: user.token,
+      reported: partnerToken,
+      category,
+      createdAt: new Date().toISOString(),
+    };
+    await mkdir(path.dirname(REPORTS_FILE), { recursive: true });
+    await appendFile(REPORTS_FILE, `${JSON.stringify(report)}\n`, { mode: 0o600 });
+    user.blocked.add(partnerToken);
+    users.get(partnerToken)?.blocked.add(user.token);
+    disconnectAndMatch(user);
+    sendJson(res, 201, { ok: true });
+    return;
+  }
+
+  sendJson(res, 404, { error: "Action inconnue" });
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
+  try {
+    if (url.pathname.startsWith("/api/")) {
+      await handleApi(req, res, url);
+    } else if (req.method === "GET") {
+      await serveStatic(decodeURIComponent(url.pathname), res);
+    } else {
+      sendJson(res, 405, { error: "Méthode non autorisée" });
+    }
+  } catch (error) {
+    if (!res.headersSent) sendJson(res, error.status || 500, { error: error.status ? error.message : "Une erreur est survenue." });
+    else res.end();
+    if (!error.status) console.error(error);
+  }
+});
+
+server.listen(PORT, HOST, () => {
+  console.log(`Kay Ñu Waxtaan disponible sur http://localhost:${PORT}`);
+});
+
+function shutdown() {
+  for (const user of users.values()) {
+    if (user.stream) user.stream.end();
+  }
+  server.close(() => process.exit(0));
+}
+
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);

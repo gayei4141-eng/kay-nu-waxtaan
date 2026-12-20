@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#f8faf7">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="description" content="Une rencontre, une conversation, sans pression. Discute gratuitement avec des Sénégalais, en toute simplicité.">
+    <title>Kay Ñu Waxtaan 🇸🇳 — Fais une belle rencontre</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Kay Ñu Waxtaan, accueil">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 42 42" fill="none"><path d="M9 10.5A3.5 3.5 0 0 1 12.5 7h17a3.5 3.5 0 0 1 3.5 3.5v13a3.5 3.5 0 0 1-3.5 3.5h-8l-8 7v-7h-1A3.5 3.5 0 0 1 9 23.5v-13Z" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M15 17h12m-12 5h8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+        </span>
+        <span class="brand-name">Kay Ñu <span>Waxtaan</span><span class="brand-flag" aria-label="Sénégal">🇸🇳</span></span>
+      </a>
+      <div class="topbar-right">
+        <span class="privacy-chip"><span class="privacy-dot"></span><span data-i18n="private">Anonyme par défaut</span></span>
+        <label class="language-picker">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 12h17M12 3c2.4 2.5 3.5 5.5 3.5 9s-1.1 6.5-3.5 9c-2.4-2.5-3.5-5.5-3.5-9S9.6 5.5 12 3Z" stroke="currentColor" stroke-width="1.7"/></svg>
+          <select id="language" aria-label="Langue">
+            <option value="fr">Français</option>
+            <option value="wo">Wolof</option>
+          </select>
+          <svg class="chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m3 4.5 3 3 3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </label>
+      </div>
+    </header>
+
+    <main>
+      <section class="layout" aria-label="Discussion aléatoire">
+        <div class="intro">
+          <div class="eyebrow"><span class="eyebrow-line"></span><span data-i18n="eyebrow">LE SÉNÉGAL SE RENCONTRE ICI</span></div>
+          <h1 data-i18n="headline">Un bonjour.<br>Et tout <span>commence.</span></h1>
+          <p class="intro-copy" data-i18n="intro">Fais connaissance avec quelqu’un de nouveau. Pas de profil à remplir, pas de numéro à donner. Juste deux personnes et une conversation.</p>
+          <div class="intro-people" aria-hidden="true">
+            <div class="avatar-stack">
+              <span class="mini-avatar mini-avatar-one">A</span>
+              <span class="mini-avatar mini-avatar-two">M</span>
+              <span class="mini-avatar mini-avatar-three">S</span>
+              <span class="mini-avatar mini-avatar-four">+</span>
+            </div>
+            <span class="people-caption" data-i18n="people">Des rencontres, sans frontières.</span>
+          </div>
+          <div class="values">
+            <div class="value-item">
+              <span class="value-icon green-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21s7-3.5 7-9V5l-7-3-7 3v7c0 5.5 7 9 7 9Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+              <span><strong data-i18n="safeTitle">À ton rythme</strong><small data-i18n="safeText">Tu gardes le contrôle.</small></span>
+            </div>
+            <div class="value-item">
+              <span class="value-icon yellow-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.64 5.64l1.42 1.42m9.88 9.88 1.42 1.42m0-12.72-1.42 1.42m-9.88 9.88-1.42 1.42" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="5" stroke="currentColor" stroke-width="1.8"/></svg></span>
+              <span><strong data-i18n="freeTitle">100 % gratuit</strong><small data-i18n="freeText">Pas d’inscription.</small></span>
+            </div>
+          </div>
+        </div>
+
+        <section class="chat-card" aria-label="Salon de discussion">
+          <div class="card-top">
+            <div class="card-heading">
+              <span class="card-kicker" data-i18n="chatKicker">TON PROCHAIN ÉCHANGE</span>
+              <div class="status-line"><span class="status-indicator" id="status-indicator"></span><span id="status-text" data-i18n="statusReady">Prêt quand tu l’es</span></div>
+            </div>
+            <div class="card-badge" title="Sénégal"><span>🇸🇳</span></div>
+          </div>
+
+          <div id="chat-feed" class="chat-feed" role="log" aria-live="polite" aria-relevant="additions text">
+            <div id="welcome" class="welcome-state">
+              <div class="welcome-art" aria-hidden="true">
+                <span class="art-sun"></span><span class="art-star">✳</span>
+                <span class="speech-bubble bubble-left">Nanga def&nbsp;? <span>👋</span></span>
+                <span class="speech-bubble bubble-right">Mangi fi! <span>☀️</span></span>
+                <span class="art-person person-left"><i></i><b></b></span>
+                <span class="art-person person-right"><i></i><b></b></span>
+                <span class="art-ground"></span>
+              </div>
+              <h2 id="welcome-title" data-i18n="welcomeTitle">La prochaine belle rencontre est à un clic.</h2>
+              <p id="welcome-copy" data-i18n="welcomeCopy">Lance-toi et découvre qui est de l’autre côté.</p>
+            </div>
+          </div>
+
+          <form id="start-form" class="start-form">
+            <label class="nickname-label" for="nickname" data-i18n="nicknameLabel">TON PSEUDO <span data-i18n="optional">(facultatif)</span></label>
+            <div class="start-row">
+              <div class="nickname-wrap">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.3" stroke="currentColor" stroke-width="1.7"/><path d="M5 20c.5-3.4 3.2-5.2 7-5.2s6.5 1.8 7 5.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                <input id="nickname" name="nickname" maxlength="24" autocomplete="nickname" data-i18n-placeholder="nicknamePlaceholder" placeholder="Comment on t’appelle ?" aria-label="Pseudonyme facultatif">
+              </div>
+              <button id="start-button" class="start-button" type="submit"><span data-i18n="start">Trouver quelqu’un</span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            </div>
+            <div id="chat-controls" class="chat-controls" hidden>
+              <button id="next-button" class="next-button" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M17 7h3V4m-.5 3a8 8 0 0 0-13.2-1.8M7 17H4v3m.5-3a8 8 0 0 0 13.2 1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="next">Suivant</span></button>
+              <button id="block-button" class="safety-button" type="button" aria-label="Bloquer"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.7"/><path d="m6 6 12 12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span data-i18n="block">Bloquer</span></button>
+              <button id="report-button" class="safety-button" type="button" aria-label="Signaler"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 21V5m0 0c5-4 9 4 14 0v10c-5 4-9-4-14 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="report">Signaler</span></button>
+            </div>
+          </form>
+
+          <form id="message-form" class="message-form" hidden>
+            <label class="sr-only" for="message-input" data-i18n="messageLabel">Écris ton message</label>
+            <input id="message-input" name="message" maxlength="1000" autocomplete="off" data-i18n-placeholder="messagePlaceholder" placeholder="Écris un petit mot…">
+            <button type="submit" class="send-button" aria-label="Envoyer"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m21 3-7.5 18-3.8-7.7L2 9.5 21 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M21 3 9.7 13.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+          </form>
+          <p class="card-footnote"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21s7-3.5 7-9V5l-7-3-7 3v7c0 5.5 7 9 7 9Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="footnote">Ne partage pas d’infos personnelles avec un inconnu.</span></p>
+        </section>
+      </section>
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    </main>
+
+    <footer class="footer"><span data-i18n="footer">Fait avec</span> <span class="footer-heart">♥</span> <span data-i18n="footerBy">au Sénégal, pour le Sénégal.</span><span class="footer-separator">·</span><span data-i18n="footerFree">Toujours gratuit.</span></footer>
+
+    <dialog id="report-dialog" class="report-dialog">
+      <form id="report-form" method="dialog">
+        <button id="close-report" class="close-dialog" type="button" aria-label="Fermer">×</button>
+        <span class="dialog-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 21V5m0 0c5-4 9 4 14 0v10c-5 4-9-4-14 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <h2 data-i18n="reportTitle">Signaler cette personne</h2>
+        <p data-i18n="reportCopy">Ton signalement reste confidentiel. Merci de nous aider à garder cet espace bienveillant.</p>
+        <label class="report-option"><input type="radio" name="category" value="harassment" required><span data-i18n="reasonHarassment">Harcèlement ou comportement déplacé</span></label>
+        <label class="report-option"><input type="radio" name="category" value="hate"><span data-i18n="reasonHate">Propos haineux ou discriminatoires</span></label>
+        <label class="report-option"><input type="radio" name="category" value="spam"><span data-i18n="reasonSpam">Spam ou contenu indésirable</span></label>
+        <label class="report-option"><input type="radio" name="category" value="other"><span data-i18n="reasonOther">Autre motif</span></label>
+        <button id="submit-report" class="start-button submit-report" type="submit"><span data-i18n="sendReport">Envoyer le signalement</span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </form>
+    </dialog>
+  </body>
+</html>

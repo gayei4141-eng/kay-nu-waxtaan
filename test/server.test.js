@@ -1,0 +1,152 @@
+const { after, before, test } = require("node:test");
+const assert = require("node:assert/strict");
+const { spawn } = require("node:child_process");
+const path = require("node:path");
+
+const port = 30_000 + Math.floor(Math.random() * 20_000);
+const baseUrl = `http://127.0.0.1:${port}`;
+let server;
+
+before(async () => {
+  server = spawn(process.execPath, [path.join(__dirname, "..", "server.js")], {
+    env: { ...process.env, HOST: "127.0.0.1", PORT: String(port) },
+    stdio: "ignore",
+  });
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(`${baseUrl}/api/health`);
+      if (response.ok) return;
+    } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error("Chat server did not start");
+});
+
+after(() => {
+  server?.kill("SIGTERM");
+});
+
+async function createSession(nickname = "") {
+  const response = await fetch(`${baseUrl}/api/session`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nickname }),
+  });
+  assert.equal(response.status, 201);
+  return (await response.json()).token;
+}
+
+async function post(token, endpoint, body = {}) {
+  return fetch(`${baseUrl}/api/${endpoint}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Session-Token": token },
+    body: JSON.stringify(body),
+  });
+}
+
+async function openEvents(token) {
+  const response = await fetch(`${baseUrl}/api/events?token=${encodeURIComponent(token)}`);
+  return { reader: response.body.getReader(), buffer: "" };
+}
+
+async function nextEvent(client, eventName) {
+  const decoder = new TextDecoder();
+  const deadline = Date.now() + 3000;
+  while (Date.now() < deadline) {
+    let timer;
+    let result;
+    try {
+      result = await Promise.race([
+        client.reader.read(),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error(`Timed out waiting for ${eventName}`)), 3000);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+    if (result.done) throw new Error("Event stream closed unexpectedly");
+    client.buffer += decoder.decode(result.value, { stream: true });
+    const frames = client.buffer.split("\n\n");
+    client.buffer = frames.pop() || "";
+    for (const frame of frames) {
+      const event = frame.match(/^event: ([\w-]+)$/m)?.[1];
+      const data = frame.match(/^data: (.+)$/m)?.[1];
+      if (event === eventName) return data ? JSON.parse(data) : {};
+    }
+    if (Date.now() >= deadline) break;
+  }
+  throw new Error(`Timed out waiting for ${eventName}`);
+}
+
+test("pairs strangers and delivers real-time messages to both participants", async () => {
+  const first = await createSession("Awa");
+  const second = await createSession();
+  const firstEvents = await openEvents(first);
+  const secondEvents = await openEvents(second);
+  await Promise.all([post(first, "match"), post(second, "match")]);
+
+  const [firstMatch, secondMatch] = await Promise.all([
+    nextEvent(firstEvents, "matched"),
+    nextEvent(secondEvents, "matched"),
+  ]);
+  assert.equal(firstMatch.partner, "Une personne anonyme");
+  assert.equal(secondMatch.partner, "Awa");
+
+  const sent = await post(first, "message", { text: "Nanga def ?" });
+  assert.equal(sent.status, 201);
+  const [sentMessage, receivedMessage] = await Promise.all([
+    nextEvent(firstEvents, "message"),
+    nextEvent(secondEvents, "message"),
+  ]);
+  assert.equal(sentMessage.text, "Nanga def ?");
+  assert.equal(sentMessage.mine, true);
+  assert.equal(receivedMessage.text, "Nanga def ?");
+  assert.equal(receivedMessage.mine, false);
+  await Promise.all([post(first, "leave"), post(second, "leave")]);
+  firstEvents.reader.cancel();
+  secondEvents.reader.cancel();
+});
+
+test("a participant can report a match and the next partner is protected from the reportee", async () => {
+  const reporter = await createSession();
+  const reported = await createSession();
+  const reporterEvents = await openEvents(reporter);
+  const reportedEvents = await openEvents(reported);
+  await Promise.all([post(reporter, "match"), post(reported, "match")]);
+  await Promise.all([nextEvent(reporterEvents, "matched"), nextEvent(reportedEvents, "matched")]);
+
+  const result = await post(reporter, "report", { category: "harassment" });
+  assert.equal(result.status, 201);
+  await nextEvent(reporterEvents, "waiting");
+  await nextEvent(reportedEvents, "peer-left");
+  const reportedWaiting = await post(reported, "match");
+  assert.equal(reportedWaiting.status, 200);
+  await nextEvent(reportedEvents, "waiting");
+
+  await Promise.all([post(reporter, "leave"), post(reported, "leave")]);
+  reporterEvents.reader.cancel();
+  reportedEvents.reader.cancel();
+});
+
+test("blocking ends the conversation and prevents a future match", async () => {
+  const blocker = await createSession();
+  const blocked = await createSession();
+  const blockerEvents = await openEvents(blocker);
+  const blockedEvents = await openEvents(blocked);
+  await Promise.all([post(blocker, "match"), post(blocked, "match")]);
+  await Promise.all([nextEvent(blockerEvents, "matched"), nextEvent(blockedEvents, "matched")]);
+
+  const result = await post(blocker, "block");
+  assert.equal(result.status, 200);
+  await nextEvent(blockerEvents, "waiting");
+  await nextEvent(blockedEvents, "peer-left");
+  const blockedMatch = await post(blocked, "match");
+  assert.equal(blockedMatch.status, 200);
+  await nextEvent(blockedEvents, "waiting");
+
+  await Promise.all([post(blocker, "leave"), post(blocked, "leave")]);
+  blockerEvents.reader.cancel();
+  blockedEvents.reader.cancel();
+});
