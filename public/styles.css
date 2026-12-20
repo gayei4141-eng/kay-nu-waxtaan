@@ -57,6 +57,10 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 .language-picker > svg:first-child { width: 17px; }
 .language-picker select { appearance: none; border: 0; background: transparent; padding: 8px 18px 8px 0; color: #3e4c43; font-size: 13px; font-weight: 600; cursor: pointer; }
 .language-picker .chevron { position: absolute; width: 12px; right: 0; pointer-events: none; }
+.install-button { min-height: 36px; padding: 0 11px; border: 1px solid #dcebe0; border-radius: 9px; display: inline-flex; align-items: center; gap: 7px; color: var(--green-dark); background: #f4faf5; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.install-button:hover { background: #e8f5eb; }
+.install-button svg { width: 16px; height: 16px; }
+.install-button[hidden] { display: none; }
 
 main { max-width: 1220px; margin: 0 auto; padding: 65px 40px 53px; }
 .layout { display: grid; grid-template-columns: minmax(0, .88fr) minmax(490px, 1fr); align-items: center; gap: clamp(42px, 8vw, 112px); }
@@ -163,6 +167,7 @@ h1, h2, p { margin-top: 0; }
 .close-dialog { position: absolute; top: -13px; right: -9px; width: 32px; height: 32px; border: 1px solid #e8ece8; border-radius: 50%; color: #727d74; background: white; font-size: 22px; line-height: 1; }
 .dialog-icon { width: 40px; height: 40px; margin-bottom: 12px; border-radius: 12px; display: grid; place-items: center; color: #b94a42; background: #fff0ee; }
 .dialog-icon svg { width: 20px; height: 20px; }
+.install-dialog-icon { color: var(--green); background: var(--green-soft); }
 .report-dialog h2 { margin: 0 0 7px; font: 700 19px "Manrope", sans-serif; }
 .report-dialog p { margin: 0 0 17px; color: #79837c; font-size: 12px; line-height: 1.6; }
 .report-option { min-height: 40px; padding: 0 10px; border: 1px solid #edf0ed; border-radius: 9px; margin-top: 7px; display: flex; align-items: center; gap: 10px; color: #4d594f; font-size: 12px; cursor: pointer; }
@@ -190,6 +195,7 @@ h1, h2, p { margin-top: 0; }
   .brand-mark svg { width: 27px; height: 27px; }
   .brand-name { font-size: 15px; }
   .topbar-right { gap: 12px; }
+  .install-button { min-height: 34px; padding: 0 8px; gap: 5px; font-size: 10px; }
   .privacy-chip { font-size: 0; gap: 0; }
   .privacy-dot { width: 8px; height: 8px; }
   .language-picker { gap: 4px; }
